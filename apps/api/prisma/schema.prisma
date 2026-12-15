@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MUSIC_DIRECTOR
+  MUSICIAN
+}
+
+model User {
+  id                  String               @id @default(uuid())
+  email               String               @unique
+  passwordHash        String
+  fullName            String
+  avatarUrl           String?
+  emailVerified       Boolean              @default(false)
+  verificationToken   String?
+  resetPasswordToken  String?
+  resetTokenExpiresAt DateTime?
+  isSuperAdmin        Boolean              @default(false)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  memberships         OrganizationMember[]
+  devices             Device[]
+  auditLogs           AuditLog[]
+}
+
+model Organization {
+  id                    String               @id @default(uuid())
+  name                  String
+  slug                  String               @unique
+  enableVocalKeyCatalog Boolean              @default(false)
+  storageQuotaBytes     BigInt               @default(536870912000)
+  storageUsedBytes      BigInt               @default(0)
+  busConfigJson         String               @default("[]")
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  members               OrganizationMember[]
+  invitations           Invitation[]
+  songs                 Song[]
+  setlists              Setlist[]
+  devices               Device[]
+  auditLogs             AuditLog[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  role           Role         @default(MUSICIAN)
+  joinedAt       DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+model Invitation {
+  id             String       @id @default(uuid())
+  organizationId String
+  email          String
+  role           Role         @default(MUSICIAN)
+  token          String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Device {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  name           String
+  platform       String
+  appVersion     String       @default("1.0.0")
+  lastSeenAt     DateTime     @default(now())
+  isAuthorized   Boolean      @default(true)
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Song {
+  id               String        @id @default(uuid())
+  organizationId   String
+  title            String
+  artist           String?
+  bpm              Float         @default(120)
+  originalKey      String        @default("C")
+  vocalRange       String        @default("HOMBRE")
+  timeSignature    String        @default("4/4")
+  durationSeconds  Float         @default(0)
+  category         String?
+  tags             String[]      @default([])
+  trimStartSeconds Float         @default(0)
+  trimEndSeconds   Float         @default(0)
+  version          Int           @default(1)
+  isDeleted        Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tracks           Track[]
+  arrangements     Arrangement[]
+  setlistItems     SetlistItem[]
+
+  @@index([organizationId])
+}
+
+model Track {
+  id              String   @id @default(uuid())
+  songId          String
+  name            String
+  category        String   @default("OTHER")
+  fileKey         String
+  mimeType        String   @default("audio/wav")
+  fileSizeBytes   BigInt   @default(0)
+  durationSeconds Float    @default(0)
+  defaultVolume   Float    @default(0.85)
+  defaultPan      Float    @default(0.0)
+  defaultMuted    Boolean  @default(false)
+  defaultSolo     Boolean  @default(false)
+  busId           String   @default("bus-music")
+  orderIndex      Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  song            Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@index([songId])
+}
+
+model Arrangement {
+  id            String            @id @default(uuid())
+  songId        String
+  name          String            @default("Original")
+  isDefault     Boolean           @default(true)
+  bpm           Float             @default(120)
+  musicalKey    String            @default("C")
+  timeSignature String            @default("4/4")
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  song          Song              @relation(fields: [songId], references: [id], onDelete: Cascade)
+  sections      Section[]
+  automations   AutomationEvent[]
+  midiCues      MidiCue[]
+  setlistItems  SetlistItem[]
+
+  @@index([songId])
+}
+
+model Section {
+  id            String      @id @default(uuid())
+  arrangementId String
+  name          String
+  type          String      @default("VERSE")
+  startTime     Float
+  endTime       Float
+  loopEnabled   Boolean     @default(false)
+  loopCount     Int         @default(0)
+  color         String      @default("#3b82f6")
+  orderIndex    Int         @default(0)
+
+  arrangement   Arrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
+
+  @@index([arrangementId])
+}
+
+model AutomationEvent {
+  id               String      @id @default(uuid())
+  arrangementId    String
+  name             String
+  triggerType      String
+  triggerTime      Float?
+  triggerSectionId String?
+  targetType       String
+  targetId         String?
+  value            Float       @default(0)
+  stringValue      String?
+  rampDurationMs   Int         @default(0)
+
+  arrangement      Arrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
+
+  @@index([arrangementId])
+}
+
+model MidiCue {
+  id                String      @id @default(uuid())
+  arrangementId     String
+  name              String
+  triggerTime       Float
+  channel           Int         @default(1)
+  messageType       String      @default("NOTE_ON")
+  data1             Int         @default(60)
+  data2             Int         @default(127)
+  integrationTarget String?
+
+  arrangement       Arrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
+
+  @@index([arrangementId])
+}
+
+model Setlist {
+  id             String        @id @default(uuid())
+  organizationId String
+  title          String
+  serviceDate    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items          SetlistItem[]
+
+  @@index([organizationId])
+}
+
+model SetlistItem {
+  id               String      @id @default(uuid())
+  setlistId        String
+  songId           String
+  arrangementId    String
+  orderIndex       Int         @default(0)
+  scheduledKey     String
+  scheduledBpm     Float
+  transitionType   String      @default("MANUAL")
+  crossfadeSeconds Float       @default(3.0)
+  notes            String?
+
+  setlist          Setlist     @relation(fields: [setlistId], references: [id], onDelete: Cascade)
+  song             Song        @relation(fields: [songId], references: [id], onDelete: Cascade)
+  arrangement      Arrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
+
+  @@index([setlistId])
+}
+
+model AuditLog {
+  id             String        @id @default(uuid())
+  organizationId String?
+  userId         String?
+  action         String
+  resourceType   String
+  resourceId     String?
+  metadataJson   String?
+  ipAddress      String?
+  createdAt      DateTime      @default(now())
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
