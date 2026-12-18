@@ -1,0 +1,4 @@
+Coloca aqui archivos ligeros si decides alojar descargas directamente en el sitio.
+Para instaladores .exe grandes de Electron, lo mas confiable es subirlos a
+GitHub Releases, Google Drive, OneDrive o Cloudflare R2 y pegar el enlace en config.js
+(o usar el boton "CONFIGURAR ENLACES" en el pie de pagina de la web).

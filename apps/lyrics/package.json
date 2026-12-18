@@ -1,0 +1,61 @@
+{
+    "name":  "@sanctum/lyrics",
+    "version":  "1.1.0",
+    "private":  true,
+    "main":  "electron/main.cjs",
+    "scripts":  {
+                    "dev":  "vite --port 5176",
+                    "build":  "vite build",
+                    "package:win":  "electron-builder --win nsis"
+                },
+    "dependencies":  {
+                         "lucide-react":  "^0.454.0",
+                         "react":  "^18.3.1",
+                         "react-dom":  "^18.3.1"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "^18.3.1",
+                            "@types/react-dom":  "^18.3.1",
+                            "@vitejs/plugin-react":  "^4.3.1",
+                            "autoprefixer":  "^10.4.20",
+                            "electron":  "33.2.1",
+                            "electron-builder":  "^26.18.0",
+                            "postcss":  "^8.4.47",
+                            "tailwindcss":  "^3.4.14",
+                            "typescript":  "^5.6.3",
+                            "vite":  "^5.4.21"
+                        },
+    "build":  {
+                  "appId":  "com.sanctum.lyrics",
+                  "productName":  "Sanctum Lyrics",
+                  "files":  [
+                                "dist/**/*",
+                                "electron/**/*",
+                                "package.json"
+                            ],
+                  "asar":  false,
+                  "win":  {
+                              "target":  [
+                                             "nsis"
+                                         ],
+                              "signAndEditExecutable":  false,
+                              "icon":  "build/icon.ico"
+                          },
+                  "electronVersion":  "33.2.1",
+                  "nsis":  {
+                               "installerIcon":  "build/icon.ico",
+                               "uninstallerIcon":  "build/icon.ico",
+                               "oneClick":  false,
+                               "allowToChangeInstallationDirectory":  true,
+                               "createDesktopShortcut":  true,
+                               "createStartMenuShortcut":  true,
+                               "shortcutName":  "Sanctum Lyrics",
+                               "installerHeaderIcon":  "build/icon.ico",
+                               "installerSidebar":  "build/installerSidebar.bmp",
+                               "installerHeader":  "build/installerHeader.bmp"
+                           },
+                  "icon":  "build/icon.ico"
+              },
+    "description":  "Sanctum lyrics desktop app",
+    "author":  "Sanctum Audio"
+}

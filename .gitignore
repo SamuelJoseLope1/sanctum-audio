@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+*.exe
+*.blockmap
+*.7z
+*.bak
+apps/*_backup_*/
+diag-*.txt
+sanctum-audio-netlify.zip

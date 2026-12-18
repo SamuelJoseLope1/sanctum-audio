@@ -13,6 +13,14 @@ import {
   audioEngine, EngineTelemetry, deviceManager, offlineStorage,
   ClickSoundType, SubdivisionType, PadPresetType
 } from '@sanctum/audio-core';
+import DirectorHeader from './DirectorHeader';
+import DirectorPlaybackView from './DirectorPlaybackView';
+import TrackAnalyzerModal from './TrackAnalyzerModal';
+import {
+  LocalMultitrackEngine,
+  TrackRouteOption,
+  TrackAnalysisResult
+} from './localMultitrackEngine';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
@@ -76,6 +84,8 @@ export default function App() {
   const [newSongKey, setNewSongKey] = useState('C');
   const [newSongTimeSig, setNewSongTimeSig] = useState('4/4');
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedStemFiles, setSelectedStemFiles] = useState<FileList | null>(null);
+  const [isUploadingStems, setIsUploadingStems] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -83,11 +93,184 @@ export default function App() {
     }
   }, [token]);
 
+  // Motor local multitrack + analizador + auth local de escritorio
+  const localSongFilesRef = useRef<Record<string, File[]>>({});
+
+  function saveLocalSongs(list: SongDTO[]) {
+    try {
+      localStorage.setItem('sanctum_local_songs', JSON.stringify(list));
+    } catch { /* noop */ }
+  }
+
+  function isLocalDesktopMode(): boolean {
+    return Boolean(
+      isDesktopAuth ||
+      window.sanctumDesktop?.isElectron ||
+      localStorage.getItem('sanctum_token') === 'local-desktop'
+    );
+  }
+
+  const localEngineRef = useRef<LocalMultitrackEngine | null>(null);
+  const [localMode, setLocalMode] = useState(false);
+  const [isDesktopAuth, setIsDesktopAuth] = useState(false);
+  const [trackRoutes, setTrackRoutes] = useState<TrackRouteOption[]>([]);
+  const [trackRouteMap, setTrackRouteMap] = useState<Record<string, string>>({});
+  const [outputChannelCount, setOutputChannelCount] = useState(2);
+  const [mixPeaks, setMixPeaks] = useState<number[]>([]);
+  const [analysisResult, setAnalysisResult] = useState<TrackAnalysisResult | null>(null);
+  const [isAnalyzerOpen, setIsAnalyzerOpen] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const activeArrRef = useRef<ArrangementDTO | null>(null);
+  const activeSongRef = useRef<SongDTO | null>(null);
+  activeArrRef.current = activeArrangement;
+  activeSongRef.current = activeSong;
+
+  function getLocalEngine(): LocalMultitrackEngine {
+    if (!localEngineRef.current) {
+      localEngineRef.current = new LocalMultitrackEngine();
+    }
+    return localEngineRef.current;
+  }
+
+  useEffect(() => {
+    const eng = getLocalEngine();
+    const unsub = eng.subscribe((snap) => {
+      setTrackRoutes(snap.routes);
+      setOutputChannelCount(snap.outputChannelCount);
+      if (snap.analysis) {
+        setAnalysisResult(snap.analysis);
+        setMixPeaks(snap.analysis.mixPeaks);
+      }
+      const rMap: Record<string, string> = {};
+      snap.tracks.forEach((t) => {
+        rMap[t.id] = t.routeId;
+      });
+      setTrackRouteMap(rMap);
+    });
+    void eng.refreshOutputs().catch(() => {});
+
+    const onDeviceChange = () => {
+      void eng.refreshOutputs().catch(() => {});
+    };
+    try {
+      navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
+    } catch {
+      // noop
+    }
+
+    return () => {
+      unsub();
+      try {
+        navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
+      } catch {
+        // noop
+      }
+      eng.dispose();
+      localEngineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const desktop = window.sanctumDesktop;
+    if (!desktop?.isElectron) return;
+    setIsDesktopAuth(true);
+    let alive = true;
+    desktop.auth.getSession().then((res) => {
+      if (!alive) return;
+      if (res?.ok && res.user) {
+        const localOrg = { id: 'local-org', name: 'Estudio Local', busConfigJson: '[]' };
+        setUser({ id: res.user.id, fullName: res.user.name, email: res.user.email, role: res.user.role });
+        setOrgs([localOrg]);
+        setActiveOrg(localOrg);
+        localStorage.setItem('sanctum_token', 'local-desktop');
+        setToken('local-desktop');
+      } else {
+        if (localStorage.getItem('sanctum_token') === 'local-desktop') {
+          localStorage.removeItem('sanctum_token');
+          setToken(null);
+        }
+        if (res && !res.hasUsers) setIsRegister(true);
+      }
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!localMode) return;
+    const eng = getLocalEngine();
+    const timer = window.setInterval(() => {
+      const snap = eng.getSnapshot();
+      const pos = eng.getCurrentTime();
+      const sections = (activeArrRef.current?.sections || []) as any[];
+      const activeSec = sections.find((s) => pos >= (s.startTime || 0) && pos < (s.endTime || 0));
+
+      setTelemetry((prev) => ({
+        ...prev,
+        isPlaying: snap.isPlaying,
+        positionSeconds: pos,
+        durationSeconds: snap.duration,
+        activeSectionId: activeSec?.id || null,
+        loopSectionId: snap.loop.enabled
+          ? (sections.find((s) => Math.abs((s.startTime || 0) - snap.loop.startSec) < 0.6)?.id || prev.loopSectionId)
+          : null,
+        trackMeters: eng.getTrackMeters(),
+        masterMeter: eng.getMasterMeter()
+      }));
+
+      if (window.sanctumDesktop?.link?.updateDirector) {
+        void window.sanctumDesktop.link.updateDirector({
+          songTitle: activeSongRef.current?.title || '',
+          bpm: activeSongRef.current?.bpm || null,
+          key: activeSongRef.current?.originalKey || '',
+          timeSignature: activeSongRef.current?.timeSignature || '',
+          isPlaying: snap.isPlaying,
+          currentTime: pos,
+          duration: snap.duration,
+          activeSection: activeSec?.name || ''
+        }).catch(() => {});
+      }
+    }, 55);
+    return () => window.clearInterval(timer);
+  }, [localMode]);
+
+
+  useEffect(() => {
+    if (!isDesktopAuth && !window.sanctumDesktop?.isElectron && localStorage.getItem('sanctum_token') !== 'local-desktop') return;
+    setLocalMode(true);
+    try {
+      const rawSaved = localStorage.getItem('sanctum_local_songs');
+      if (rawSaved) {
+        const parsed = JSON.parse(rawSaved);
+        if (Array.isArray(parsed) && parsed.length > 0) setSongs(parsed);
+      }
+    } catch { /* noop */ }
+  }, [isDesktopAuth]);
+
+  useEffect(() => {
+    if (localMode || isLocalDesktopMode()) {
+      getLocalEngine().padPlayer.setVolume(padVolume);
+    }
+  }, [padVolume, localMode, isDesktopAuth]);
+
+  useEffect(() => {
+    if (localMode || isLocalDesktopMode()) {
+      getLocalEngine().clickGuide.configure({
+        enabled: clickEnabled,
+        soundType: clickSound,
+        subdivision,
+        bpm: (activeSong?.bpm || 120) * (telemetry.tempoMultiplier || 1),
+        timeSignature: activeSong?.timeSignature || '4/4'
+      });
+    }
+  }, [clickEnabled, clickSound, subdivision, activeSong?.bpm, activeSong?.timeSignature, telemetry.tempoMultiplier, localMode, isDesktopAuth]);
+
   async function apiFetch(path: string, options: RequestInit = {}) {
     const res = await fetch(`${API_URL}${path}`, {
       ...options,
       headers: {
-        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.body instanceof FormData ? {} : { ...(options?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {})
       }
@@ -100,6 +283,9 @@ export default function App() {
   }
 
   async function fetchProfile() {
+    if (token === 'local-desktop' || (window.sanctumDesktop?.isElectron && localStorage.getItem('sanctum_token') === 'local-desktop')) {
+      return;
+    }
     try {
       const data = await apiFetch('/api/me');
       setUser(data.user);
@@ -148,6 +334,29 @@ export default function App() {
     e.preventDefault();
     setAuthError('');
     try {
+      if (window.sanctumDesktop?.isElectron) {
+        const res = isRegister
+          ? await window.sanctumDesktop.auth.register({
+              name: fullName.trim() || email.trim(),
+              email: email.trim(),
+              password
+            })
+          : await window.sanctumDesktop.auth.login({
+              email: email.trim(),
+              password
+            });
+        if (!res.ok || !res.user) {
+          setAuthError(res.error || 'No se pudo iniciar sesión local.');
+          return;
+        }
+        const localOrg = { id: 'local-org', name: orgName.trim() || 'Estudio Local', busConfigJson: '[]' };
+        setUser({ id: res.user.id, fullName: res.user.name, email: res.user.email, role: res.user.role });
+        setOrgs([localOrg]);
+        setActiveOrg(localOrg);
+        localStorage.setItem('sanctum_token', 'local-desktop');
+        setToken('local-desktop');
+        return;
+      }
       const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
       const body = isRegister
         ? { email, password, fullName, organizationName: orgName }
@@ -161,8 +370,13 @@ export default function App() {
   }
 
   function handleLogout() {
-    audioEngine.stop();
+    try { localEngineRef.current?.stop(); localEngineRef.current?.padPlayer?.stop(0.2); } catch { /* noop */ }
+    setLocalMode(false);
+    try { audioEngine?.stop?.(); } catch { /* noop */ }
     deviceManager.disconnect();
+    if (window.sanctumDesktop?.isElectron) {
+      void window.sanctumDesktop.auth.logout().catch(() => {});
+    }
     localStorage.removeItem('sanctum_token');
     setToken(null);
     setUser(null);
@@ -170,6 +384,54 @@ export default function App() {
   }
 
   async function selectSong(song: SongDTO, arrangementId?: string, scheduledKey?: string, scheduledBpm?: number) {
+    if (isLocalDesktopMode() || String(song.id || '').startsWith('local-song-')) {
+      setLocalMode(true);
+      setActiveSong(song);
+      const arr = song.arrangements?.find((a) => a.id === arrangementId) || song.arrangements?.[0] || { id: `local-arr-${Date.now()}`, name: 'Principal', sections: [] };
+      setActiveArrangement(arr as any);
+      setPadKey((scheduledKey || song.originalKey || 'C').replace('m', ''));
+      const eng = getLocalEngine();
+      const cached = localSongFilesRef.current[song.id];
+      if (cached && cached.length > 0) {
+        setIsLoadingSong(true);
+        try {
+          const loaded = await eng.loadFiles(cached);
+          const st: Record<string, { volume: number; pan: number; muted: boolean; solo: boolean }> = {};
+          const rMap: Record<string, string> = {};
+          loaded.forEach((t) => {
+            st[t.id] = { volume: t.volume, pan: t.pan, muted: t.muted, solo: t.solo };
+            rMap[t.id] = t.routeId;
+          });
+          setTrackState(st);
+          setTrackRouteMap(rMap);
+          setMixPeaks(eng.getSnapshot().analysis?.mixPeaks || []);
+          setActiveSong({
+            ...song,
+            tracks: loaded.map((t) => ({
+              id: t.id,
+              name: t.name,
+              category: t.isClickOrGuide ? 'CLICK' : 'LOCAL',
+              defaultVolume: t.volume,
+              defaultPan: t.pan,
+              defaultMuted: t.muted,
+              defaultSolo: t.solo
+            })) as any
+          });
+        } finally {
+          setIsLoadingSong(false);
+        }
+      } else {
+        eng.clearTracks();
+        setTrackState({});
+        setTrackRouteMap({});
+        setMixPeaks([]);
+      }
+      setActiveTab('LIVE');
+      return;
+    }
+
+    try { localEngineRef.current?.stop(); localEngineRef.current?.padPlayer?.stop(0.2); } catch { /* noop */ }
+    setLocalMode(false);
     setIsLoadingSong(true);
     try {
       setActiveSong(song);
@@ -201,26 +463,201 @@ export default function App() {
     }
   }
 
+  async function handleAnalyzeLocal() {
+    const eng = getLocalEngine();
+    if (eng.getSnapshot().tracks.length === 0) return;
+    setIsAnalyzing(true);
+    try {
+      const result = await eng.analyzeLoadedTracks();
+      setAnalysisResult(result);
+      setMixPeaks(result.mixPeaks);
+      if (activeSongRef.current) {
+        const arrId = activeArrRef.current?.id || `local-arr-${Date.now()}`;
+        const mappedSections = result.sections.map((s, idx) => ({
+          id: s.id,
+          arrangementId: arrId,
+          name: (s.label || `Parte ${idx + 1}`).toUpperCase(),
+          type: 'CUSTOM',
+          startTime: s.startSec,
+          endTime: s.endSec,
+          order: idx
+        })) as any;
+        setActiveSong((prev) =>
+          prev
+            ? { ...prev, bpm: result.bpm, originalKey: result.key, timeSignature: result.timeSignature as any }
+            : prev
+        );
+        setPadKey((result.key || 'C').replace('m', ''));
+        setActiveArrangement((prev) =>
+          prev ? { ...prev, sections: mappedSections } : ({ id: arrId, name: 'Principal', sections: mappedSections } as any)
+        );
+      }
+    } catch (err) {
+      console.warn('No se pudo analizar stems:', err);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
+  function handleApplyAnalysis(result: TrackAnalysisResult) {
+    setAnalysisResult(result);
+    setMixPeaks(result.mixPeaks);
+    const arrId = activeArrangement?.id || `local-arr-${Date.now()}`;
+    const mappedSections = result.sections.map((s, idx) => ({
+      id: s.id,
+      arrangementId: arrId,
+      name: (s.label || `Parte ${idx + 1}`).toUpperCase(),
+      type: 'CUSTOM',
+      startTime: s.startSec,
+      endTime: s.endSec,
+      order: idx
+    })) as any;
+
+    if (activeSong) {
+      const updated = {
+        ...activeSong,
+        bpm: result.bpm,
+        originalKey: result.key,
+        timeSignature: result.timeSignature as any
+      };
+      setActiveSong(updated);
+      setSongs((prev) => {
+        const next = prev.map((s) => (s.id === updated.id ? updated : s));
+        saveLocalSongs(next);
+        return next;
+      });
+    }
+    setPadKey((result.key || 'C').replace('m', ''));
+    setActiveArrangement((prev) =>
+      prev ? { ...prev, sections: mappedSections } : ({ id: arrId, name: 'Principal', sections: mappedSections } as any)
+    );
+    setIsAnalyzerOpen(false);
+  }
+
+  async function handleLoadLocalOnly(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setIsLoadingSong(true);
+    try {
+      try { audioEngine?.stop?.(); } catch { /* noop */ }
+      const eng = getLocalEngine();
+      const loaded = await eng.loadFiles(files);
+      if (loaded.length === 0) {
+        alert(eng.getSnapshot().lastError || 'No se detectaron archivos de audio válidos.');
+        return;
+      }
+
+      const baseTracks = loaded.map((t) => ({
+        id: t.id,
+        name: t.name,
+        category: t.isClickOrGuide ? 'CLICK' : 'LOCAL',
+        defaultVolume: t.volume,
+        defaultPan: t.pan,
+        defaultMuted: t.muted,
+        defaultSolo: t.solo
+      }));
+      const localState: Record<string, { volume: number; pan: number; muted: boolean; solo: boolean }> = {};
+      const rMap: Record<string, string> = {};
+      loaded.forEach((t) => {
+        localState[t.id] = { volume: t.volume, pan: t.pan, muted: t.muted, solo: t.solo };
+        rMap[t.id] = t.routeId;
+      });
+
+      const reuseEmptySong = activeSong && (!activeSong.tracks || activeSong.tracks.length === 0);
+      const songId = reuseEmptySong ? activeSong.id : `local-song-${Date.now()}`;
+      const arrId = reuseEmptySong && activeArrangement?.id ? activeArrangement.id : `local-arr-${Date.now()}`;
+      const localArr: any = { id: arrId, name: 'Principal', sections: [] };
+      const localSong: any = {
+        id: songId,
+        title: reuseEmptySong
+          ? activeSong.title
+          : (loaded.length === 1 ? loaded[0].name : `${loaded[0].name} (+${loaded.length - 1})`),
+        artist: reuseEmptySong ? (activeSong.artist || 'Local') : 'Local',
+        bpm: activeSong?.bpm || 120,
+        originalKey: activeSong?.originalKey || 'C',
+        timeSignature: activeSong?.timeSignature || '4/4',
+        arrangements: [localArr],
+        tracks: baseTracks
+      };
+
+      localSongFilesRef.current[songId] = eng.getLoadedFiles();
+      setLocalMode(true);
+      setTrackState(localState);
+      setTrackRouteMap(rMap);
+      setActiveSong(localSong);
+      setActiveArrangement(localArr);
+      setSongs((prev) => {
+        const exists = prev.some((s) => s.id === songId);
+        const next = exists ? prev.map((s) => (s.id === songId ? localSong : s)) : [localSong, ...prev];
+        saveLocalSongs(next);
+        return next;
+      });
+      setTelemetry((prev) => ({
+        ...prev,
+        isPlaying: false,
+        positionSeconds: 0,
+        durationSeconds: eng.getDuration(),
+        activeSectionId: null,
+        loopSectionId: null,
+        tempoMultiplier: 1.0
+      }));
+      setActiveTab('LIVE');
+
+      // Soltar carga antes de analizar para reproducir de inmediato
+      setIsLoadingSong(false);
+      window.setTimeout(() => {
+        void handleAnalyzeLocal();
+      }, 60);
+    } catch (err) {
+      console.error('Error cargando stems locales:', err);
+      alert('No se pudieron cargar algunos archivos de audio: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsLoadingSong(false);
+    }
+  }
   function handlePlay() {
-    audioEngine.play(undefined, countInBars);
-    deviceManager.sendCommand('PLAY', {
-      isPlaying: true,
-      positionSeconds: audioEngine.getCurrentPosition(),
-      tempoMultiplier: telemetry.tempoMultiplier,
-      semitoneShift: telemetry.semitoneShift
-    });
+    if (localMode || isLocalDesktopMode()) {
+      setLocalMode(true);
+      void getLocalEngine().play().then((ok) => {
+        if (!ok) {
+          const msg = getLocalEngine().getSnapshot().lastError;
+          if (msg) console.warn('[Director Play]', msg);
+        }
+      });
+      return;
+    }
+    try {
+      audioEngine?.play?.(undefined, countInBars);
+      deviceManager.sendCommand('PLAY', {
+        isPlaying: true,
+        positionSeconds: audioEngine.getCurrentPosition(),
+        tempoMultiplier: telemetry.tempoMultiplier,
+        semitoneShift: telemetry.semitoneShift
+      });
+    } catch (err) {
+      console.error('[Director Play]', err);
+    }
   }
 
   function handlePause() {
-    audioEngine.pause();
-    deviceManager.sendCommand('PAUSE', {
-      isPlaying: false,
-      positionSeconds: audioEngine.getCurrentPosition()
-    });
+    if (localMode || isLocalDesktopMode()) {
+      getLocalEngine().pause();
+      return;
+    }
+    try {
+      audioEngine?.pause?.();
+      deviceManager.sendCommand('PAUSE', {
+        isPlaying: false,
+        positionSeconds: audioEngine.getCurrentPosition()
+      });
+    } catch { /* noop */ }
   }
 
   function handleStop() {
-    audioEngine.stop();
+    if (localMode || isLocalDesktopMode()) {
+      getLocalEngine().stop();
+      return;
+    }
+    try { audioEngine?.stop?.(); } catch { /* noop */ }
     deviceManager.sendCommand('STOP', {
       isPlaying: false,
       positionSeconds: 0,
@@ -244,7 +681,39 @@ export default function App() {
 
   async function handleCreateSong(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeOrg || !newSongTitle) return;
+    if (!newSongTitle.trim()) return;
+    if (isLocalDesktopMode() || localMode) {
+      const songId = `local-song-${Date.now()}`;
+      const arrId = `local-arr-${Date.now()}`;
+      const localArr: any = { id: arrId, name: 'Principal', sections: [] };
+      const created: any = {
+        id: songId,
+        title: newSongTitle.trim(),
+        artist: newSongArtist.trim() || 'Local',
+        bpm: Number(newSongBpm) || 120,
+        originalKey: newSongKey || 'C',
+        timeSignature: newSongTimeSig || '4/4',
+        arrangements: [localArr],
+        tracks: []
+      };
+      getLocalEngine().clearTracks();
+      setLocalMode(true);
+      setSongs((prev) => {
+        const next = [created, ...prev];
+        saveLocalSongs(next);
+        return next;
+      });
+      setActiveSong(created);
+      setActiveArrangement(localArr);
+      setTrackState({});
+      setTrackRouteMap({});
+      setMixPeaks([]);
+      setNewSongTitle('');
+      setNewSongArtist('');
+      setActiveTab('LIVE');
+      return;
+    }
+    if (!activeOrg) return;
     const created = await apiFetch(`/api/organizations/${activeOrg.id}/songs`, {
       method: 'POST',
       body: JSON.stringify({
@@ -262,25 +731,63 @@ export default function App() {
   }
 
   async function handleUploadStems(files: FileList | null) {
-    if (!files || files.length === 0 || !activeOrg || !activeSong) return;
+    if (!files || files.length === 0) return;
+    if (isLocalDesktopMode() || localMode) {
+      await handleLoadLocalOnly(files);
+      setSelectedStemFiles(null);
+      if (folderInputRef.current) folderInputRef.current.value = '';
+      return;
+    }
+    if (!activeOrg || !activeSong) {
+      alert('Primero selecciona una canción en la lista antes de subir stems.');
+      return;
+    }
     const formData = new FormData();
+    let count = 0;
     Array.from(files).forEach((file) => {
       if (file.type.startsWith('audio/') || /\.(wav|mp3|flac|ogg|m4a)$/i.test(file.name)) {
         formData.append('files', file, file.name);
+        count++;
       }
     });
-    await apiFetch(`/api/organizations/${activeOrg.id}/songs/${activeSong.id}/tracks/upload`, {
-      method: 'POST',
-      body: formData
-    });
-    const refreshedSongs = await apiFetch(`/api/organizations/${activeOrg.id}/songs`);
-    setSongs(refreshedSongs);
-    const updated = refreshedSongs.find((s: SongDTO) => s.id === activeSong.id);
-    if (updated) await selectSong(updated);
+    if (count === 0) {
+      alert('No se detectaron archivos de audio válidos (.wav, .mp3, .flac, .ogg, .m4a).');
+      return;
+    }
+    setIsUploadingStems(true);
+    try {
+      await apiFetch(`/api/organizations/${activeOrg.id}/songs/${activeSong.id}/tracks/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const refreshedSongs = await apiFetch(`/api/organizations/${activeOrg.id}/songs`);
+      setSongs(refreshedSongs);
+      const updated = refreshedSongs.find((s: SongDTO) => s.id === activeSong.id);
+      if (updated) await selectSong(updated);
+      alert(`¡Listo! Se subieron ${count} stems a "${activeSong.title}". Ya puedes verlos en Consola en Vivo.`);
+    } catch (err: any) {
+      console.error('Error subiendo stems:', err);
+      alert('Error al subir los stems: ' + (err?.message || err));
+    } finally {
+      setIsUploadingStems(false);
+      setSelectedStemFiles(null);
+      if (folderInputRef.current) folderInputRef.current.value = '';
+    }
   }
 
   async function handleSaveArrangement() {
-    if (!activeOrg || !activeArrangement) return;
+    if (!activeArrangement) return;
+    if (isLocalDesktopMode() || localMode) {
+      setSongs((prev) => {
+        const next = prev.map((s) =>
+          s.id === activeSong?.id ? { ...s, arrangements: [activeArrangement] } : s
+        );
+        saveLocalSongs(next);
+        return next;
+      });
+      return;
+    }
+    if (!activeOrg) return;
     const updated = await apiFetch(
       `/api/organizations/${activeOrg.id}/arrangements/${activeArrangement.id}`,
       {
@@ -355,20 +862,24 @@ export default function App() {
   // PANTALLA DE LOGIN / REGISTRO
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-6">
-        <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-2xl">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center">
-              <Disc className="w-6 h-6 text-white" />
-            </div>
+      <div className="min-h-screen flex items-center justify-center bg-[#090b12] p-6 relative overflow-hidden">
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-rose-600/15 blur-3xl rounded-full pointer-events-none" />
+        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-pink-600/10 blur-3xl rounded-full pointer-events-none" />
+        <div className="w-full max-w-md sanctum-panel rounded-2xl p-8 relative z-10 border border-slate-700/50">
+          <div className="flex items-center gap-3.5 mb-6">
+            <img
+              src="./logo.svg"
+              alt="Sanctum Director"
+              className="w-12 h-12 rounded-2xl shadow-[0_0_24px_rgba(244,63,94,0.4)] ring-1 ring-rose-500/35"
+            />
             <div>
-              <h1 className="text-xl font-bold tracking-tight">SANCTUM DIRECTOR</h1>
-              <p className="text-xs text-zinc-400">Estación Multitrack Profesional para Iglesias</p>
+              <h1 className="text-xl font-extrabold tracking-wide text-white">SANCTUM DIRECTOR</h1>
+              <p className="text-xs text-zinc-400">Consola Multitrack Profesional en Vivo</p>
             </div>
           </div>
 
           {authError && (
-            <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+            <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 text-sm">
               {authError}
             </div>
           )}
@@ -383,29 +894,31 @@ export default function App() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm"
+                    className="w-full px-3 py-2.5 sanctum-inset rounded-lg text-sm text-white focus:outline-none focus:border-rose-500/60"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Nombre de la Iglesia / Ministerio</label>
+                  <label className="block text-xs text-zinc-400 mb-1">
+                    {isDesktopAuth ? 'Nombre de la Iglesia / Ministerio (opcional)' : 'Nombre de la Iglesia / Ministerio'}
+                  </label>
                   <input
                     type="text"
-                    required
+                    required={!isDesktopAuth}
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm"
+                    className="w-full px-3 py-2.5 sanctum-inset rounded-lg text-sm text-white focus:outline-none focus:border-rose-500/60"
                   />
                 </div>
               </>
             )}
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Correo Electrónico</label>
+              <label className="block text-xs text-zinc-400 mb-1">{isDesktopAuth ? 'Correo o Usuario' : 'Correo Electrónico'}</label>
               <input
-                type="email"
+                type={isDesktopAuth ? 'text' : 'email'}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm"
+                className="w-full px-3 py-2.5 sanctum-inset rounded-lg text-sm text-white focus:outline-none focus:border-rose-500/60"
               />
             </div>
             <div>
@@ -415,22 +928,27 @@ export default function App() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm"
+                className="w-full px-3 py-2.5 sanctum-inset rounded-lg text-sm text-white focus:outline-none focus:border-rose-500/60"
               />
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg font-semibold text-sm transition"
+              className="w-full py-2.5 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 rounded-xl font-bold text-sm text-white shadow-[0_0_20px_rgba(244,63,94,0.38)] transition"
             >
-              {isRegister ? 'Crear Cuenta y Ministerio' : 'Iniciar Sesión en Director'}
+              {isRegister ? (isDesktopAuth ? 'Crear Cuenta Local' : 'Crear Cuenta y Ministerio') : 'Iniciar Sesión en Director'}
             </button>
           </form>
 
           <button
-            onClick={() => setIsRegister(!isRegister)}
-            className="mt-4 w-full text-center text-xs text-zinc-400 hover:text-zinc-200"
+            onClick={() => {
+              setAuthError('');
+              setIsRegister(!isRegister);
+            }}
+            className="mt-4 w-full text-center text-xs text-zinc-400 hover:text-rose-300 transition"
           >
-            {isRegister ? '¿Ya tienes cuenta? Inicia sesión' : '¿Nuevo ministerio? Regístrate gratis'}
+            {isRegister
+              ? '¿Ya tienes cuenta? Inicia sesión'
+              : (isDesktopAuth ? '¿Sin cuenta local? Crear cuenta' : '¿Nuevo ministerio? Regístrate gratis')}
           </button>
         </div>
       </div>
@@ -439,446 +957,151 @@ export default function App() {
 
   const effectiveBpm = Math.round((activeSong?.bpm || 120) * telemetry.tempoMultiplier);
 
+  const effectiveAudioEngine = (localMode || isLocalDesktopMode())
+    ? {
+        clickGuide: getLocalEngine().clickGuide,
+        padPlayer: getLocalEngine().padPlayer,
+        midiService: (audioEngine as any)?.midiService,
+        play: () => handlePlay(),
+        pause: () => handlePause(),
+        stop: () => handleStop(),
+        seekTo: (t: number) => getLocalEngine().seek(t),
+        getCurrentPosition: () => getLocalEngine().getCurrentTime(),
+        setTrackPan: (id: string, pan: number) => getLocalEngine().setTrackPan(id, pan),
+        setTrackMute: (id: string, muted: boolean) => getLocalEngine().setTrackMute(id, muted),
+        setTrackSolo: (id: string, solo: boolean) => getLocalEngine().setTrackSolo(id, solo),
+        setTrackVolume: (id: string, vol: number) => getLocalEngine().setTrackVolume(id, vol),
+        setMasterVolume: (vol: number) => getLocalEngine().setMasterVolume(vol),
+        setTempoMultiplier: (mult: number) => {
+          getLocalEngine().setTempoMultiplier(mult);
+          setTelemetry((prev) => ({ ...prev, tempoMultiplier: mult }));
+        },
+        setSemitoneShift: () => {},
+        jumpToSection: (sectionId: string) => {
+          const sec = ((activeArrRef.current?.sections || []) as any[]).find((s) => s.id === sectionId);
+          if (sec) getLocalEngine().seek(sec.startTime || 0);
+        },
+        setSectionLoop: (sectionId: string | null) => {
+          if (!sectionId) {
+            getLocalEngine().clearLoop();
+            setTelemetry((prev) => ({ ...prev, loopSectionId: null }));
+            return;
+          }
+          const sec = ((activeArrRef.current?.sections || []) as any[]).find((s) => s.id === sectionId);
+          if (sec) {
+            getLocalEngine().setLoop(true, sec.startTime || 0, sec.endTime || 0);
+            setTelemetry((prev) => ({ ...prev, loopSectionId: sectionId }));
+          }
+        }
+      }
+    : audioEngine;
+
+  const detectedSummary =
+    localMode && analysisResult
+      ? `${analysisResult.bpm} BPM · ${analysisResult.key} · ${analysisResult.timeSignature}`
+      : null;
+
   return (
-    <div className="h-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
-      {/* BARRA SUPERIOR DE TRANSPORTE MAESTRO */}
-      <header className="h-16 bg-zinc-900 border-b border-zinc-800 px-4 flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center">
-            <Disc className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="font-bold text-sm leading-none">{activeSong?.title || 'Sin canción cargada'}</div>
-            <div className="text-xs text-zinc-400 mt-1">
-              {activeOrg?.name} • {activeArrangement?.name || 'Original'}
-            </div>
-          </div>
-        </div>
+    <div className="h-screen flex flex-col bg-[#090b12] text-zinc-100 overflow-hidden select-none">
+      <DirectorHeader
+        activeSong={activeSong}
+        activeArrangement={activeArrangement}
+        activeOrg={activeOrg}
+        activeSetlist={activeSetlist}
+        songs={songs}
+        telemetry={telemetry}
+        effectiveBpm={effectiveBpm}
+        countInBars={countInBars}
+        isLoadingSong={isLoadingSong}
+        wsConnected={wsConnected}
+        connectedDevices={connectedDevices}
+        audioEngine={effectiveAudioEngine}
+        deviceManager={deviceManager}
+        onPlay={handlePlay}
+        onPause={handlePause}
+        onStop={handleStop}
+        onSelectSong={selectSong}
+        onLogout={handleLogout}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+      />
 
-        {/* CONTROLES DE TRANSPORTE */}
-        <div className="flex items-center gap-2 bg-zinc-950 px-3 py-1.5 rounded-xl border border-zinc-800">
-          <button
-            onClick={() => audioEngine.seekTo(0)}
-            className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-300"
-            title="Reiniciar"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-          {!telemetry.isPlaying ? (
-            <button
-              onClick={handlePlay}
-              disabled={!activeSong || isLoadingSong}
-              className="p-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 rounded-lg text-white"
-              title="Play"
-            >
-              <Play className="w-5 h-5 fill-current" />
-            </button>
-          ) : (
-            <button
-              onClick={handlePause}
-              className="p-2.5 bg-amber-500 hover:bg-amber-400 rounded-lg text-zinc-950"
-              title="Pausa"
-            >
-              <Pause className="w-5 h-5 fill-current" />
-            </button>
-          )}
-          <button
-            onClick={handleStop}
-            className="p-2 hover:bg-zinc-800 rounded-lg text-red-400"
-            title="Detener"
-          >
-            <Square className="w-4 h-4 fill-current" />
-          </button>
-
-          <div className="h-6 w-px bg-zinc-800 mx-1" />
-
-          {/* RELOJ DE TIEMPO */}
-          <div className="font-mono text-lg font-bold px-2 text-indigo-400">
-            {Math.floor(telemetry.positionSeconds / 60).toString().padStart(2, '0')}:
-            {Math.floor(telemetry.positionSeconds % 60).toString().padStart(2, '0')}
-            <span className="text-xs text-zinc-500">
-              .{Math.floor((telemetry.positionSeconds % 1) * 10)}
-            </span>
-          </div>
-
-          <div className="h-6 w-px bg-zinc-800 mx-1" />
-
-          {/* TEMPO Y TONALIDAD EN VIVO */}
-          <div className="flex items-center gap-2 text-xs">
-            <div className="bg-zinc-900 px-2.5 py-1 rounded border border-zinc-800">
-              <span className="text-zinc-400 block text-[10px]">BPM</span>
-              <div className="flex items-center gap-1 font-bold">
-                <button onClick={() => audioEngine.setTempoMultiplier(telemetry.tempoMultiplier - 0.02)} className="px-1 hover:text-indigo-400">-</button>
-                <span>{effectiveBpm}</span>
-                <button onClick={() => audioEngine.setTempoMultiplier(telemetry.tempoMultiplier + 0.02)} className="px-1 hover:text-indigo-400">+</button>
-              </div>
-            </div>
-
-            <div className="bg-zinc-900 px-2.5 py-1 rounded border border-zinc-800">
-              <span className="text-zinc-400 block text-[10px]">TONO ({telemetry.semitoneShift >= 0 ? `+${telemetry.semitoneShift}` : telemetry.semitoneShift})</span>
-              <div className="flex items-center gap-1 font-bold">
-                <button
-                  onClick={() => {
-                    const next = telemetry.semitoneShift - 1;
-                    audioEngine.setSemitoneShift(next);
-                    deviceManager.sendCommand('KEY_CHANGE', { semitoneShift: next });
-                  }}
-                  className="px-1 hover:text-indigo-400"
-                >-</button>
-                <span>{activeSong?.originalKey || 'C'}</span>
-                <button
-                  onClick={() => {
-                    const next = telemetry.semitoneShift + 1;
-                    audioEngine.setSemitoneShift(next);
-                    deviceManager.sendCommand('KEY_CHANGE', { semitoneShift: next });
-                  }}
-                  className="px-1 hover:text-indigo-400"
-                >+</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ESTADO DE SINCRONIZACIÓN Y SALIDA */}
-        <div className="flex items-center gap-3">
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${wsConnected ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>
-            {wsConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-            <span>{connectedDevices.length} disp.</span>
-          </div>
-          <button onClick={handleLogout} className="text-xs text-zinc-400 hover:text-white">
-            Salir
-          </button>
-        </div>
-      </header>
-
-      {/* NAVEGACIÓN DE MÓDULOS */}
-      <nav className="bg-zinc-900/60 border-b border-zinc-800 px-4 flex items-center gap-1 shrink-0">
-        {[
-          { id: 'LIVE', label: 'Consola en Vivo', icon: Sliders },
-          { id: 'LIBRARY', label: 'Biblioteca & Stems', icon: Music },
-          { id: 'SECTIONS', label: 'Secciones & Arreglos', icon: Layers },
-          { id: 'AUTOMATIONS', label: 'Automatizaciones & MIDI', icon: Sparkles },
-          { id: 'BUSES_MIDI', label: 'Buses & Hardware', icon: Cpu },
-          { id: 'SETLISTS', label: 'Repertorios', icon: ListMusic }
-        ].map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition ${
-                activeTab === tab.id
-                  ? 'border-indigo-500 text-white bg-zinc-800/40'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* CONTENIDO PRINCIPAL */}
-      <main className="flex-1 overflow-auto p-4">
+      <main className={activeTab === 'LIVE' ? 'flex-1 min-h-0 overflow-hidden p-2.5' : 'flex-1 min-h-0 overflow-auto p-4 sanctum-scroll'}>
         {activeTab === 'LIVE' && (
-          <div className="h-full flex flex-col gap-4">
-            {/* BARRA DE SECCIONES EN VIVO (JUMP & LOOP) */}
-            <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  Mapa de Secciones en Vivo (Clic para saltar • Icono Loop para bucle infinito)
-                </span>
-                {telemetry.loopSectionId && (
-                  <button
-                    onClick={() => audioEngine.setSectionLoop(null)}
-                    className="text-xs bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded border border-amber-500/40"
-                  >
-                    Desactivar Loop Activo
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {activeArrangement?.sections.length ? (
-                  activeArrangement.sections.map((sec) => {
-                    const isCurrent = telemetry.activeSectionId === sec.id;
-                    const isLooping = telemetry.loopSectionId === sec.id;
-                    return (
-                      <div
-                        key={sec.id}
-                        className={`flex items-center rounded-lg border overflow-hidden transition ${
-                          isCurrent
-                            ? 'border-white ring-2 ring-indigo-500 bg-indigo-600'
-                            : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-750'
-                        }`}
-                      >
-                        <button
-                          onClick={() => {
-                            audioEngine.jumpToSection(sec.id);
-                            deviceManager.sendCommand('JUMP_SECTION', { activeSectionId: sec.id, positionSeconds: sec.startTime });
-                          }}
-                          className="px-3 py-2 text-xs font-bold text-left"
-                        >
-                          <div>{sec.name}</div>
-                          <div className="text-[10px] opacity-75">{sec.startTime}s - {sec.endTime}s</div>
-                        </button>
-                        <button
-                          onClick={() => {
-                            const nextLoop = isLooping ? null : sec.id;
-                            audioEngine.setSectionLoop(nextLoop);
-                            deviceManager.sendCommand('LOOP_SECTION', { loopSectionId: nextLoop });
-                          }}
-                          className={`px-2 py-3 border-l border-zinc-700 ${isLooping ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-white'}`}
-                          title="Loop Sección"
-                        >
-                          <Repeat className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <p className="text-xs text-zinc-500">No hay secciones definidas. Ve a la pestaña "Secciones & Arreglos" para crear marcadores.</p>
-                )}
-              </div>
-            </div>
-
-            {/* MEZCLADOR MULTIPISTA + CLICK/GUIDE + PAD PLAYER */}
-            <div className="flex-1 grid grid-cols-12 gap-4 min-h-0">
-              {/* CANALES DE PISTAS */}
-              <div className="col-span-9 bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex gap-3 overflow-x-auto">
-                {activeSong?.tracks.map((track) => {
-                  const st = trackState[track.id] || { volume: 0.85, pan: 0, muted: false, solo: false };
-                  const meter = telemetry.trackMeters[track.id] || 0;
-                  return (
-                    <div
-                      key={track.id}
-                      className="w-28 shrink-0 bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 flex flex-col items-center justify-between"
-                    >
-                      <div className="w-full text-center">
-                        <div className="text-xs font-bold truncate" title={track.name}>{track.name}</div>
-                        <div className="text-[10px] text-indigo-400 truncate">{track.category}</div>
-                      </div>
-
-                      {/* PANEO ESTÉREO */}
-                      <div className="w-full my-1">
-                        <div className="flex justify-between text-[9px] text-zinc-500">
-                          <span>L</span>
-                          <span>PAN {st.pan.toFixed(1)}</span>
-                          <span>R</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="-1"
-                          max="1"
-                          step="0.1"
-                          value={st.pan}
-                          onChange={(e) => {
-                            const pan = parseFloat(e.target.value);
-                            setTrackState((prev) => ({ ...prev, [track.id]: { ...st, pan } }));
-                            audioEngine.setTrackPan(track.id, pan);
-                          }}
-                          className="w-full accent-indigo-500 h-1"
-                        />
-                      </div>
-
-                      {/* FADER + MEDIDOR RMS EN TIEMPO REAL */}
-                      <div className="flex items-center gap-2 my-2">
-                        <input
-                          type="range"
-                          min="0"
-                          max="1.2"
-                          step="0.01"
-                          value={st.volume}
-                          onChange={(e) => {
-                            const volume = parseFloat(e.target.value);
-                            setTrackState((prev) => ({ ...prev, [track.id]: { ...st, volume } }));
-                            audioEngine.setTrackVolume(track.id, volume);
-                          }}
-                          className="fader-vertical accent-indigo-500"
-                        />
-                        <div className="w-2.5 h-36 bg-zinc-900 rounded-full overflow-hidden flex flex-col justify-end border border-zinc-800">
-                          <div
-                            className={`w-full transition-all duration-75 ${meter > 0.85 ? 'bg-red-500' : meter > 0.6 ? 'bg-amber-400' : 'bg-emerald-500'}`}
-                            style={{ height: `${Math.min(100, meter * 100)}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* MUTE & SOLO */}
-                      <div className="grid grid-cols-2 gap-1.5 w-full">
-                        <button
-                          onClick={() => {
-                            const muted = !st.muted;
-                            setTrackState((prev) => ({ ...prev, [track.id]: { ...st, muted } }));
-                            audioEngine.setTrackMute(track.id, muted);
-                          }}
-                          className={`py-1 rounded text-xs font-bold ${st.muted ? 'bg-red-600 text-white' : 'bg-zinc-800 text-zinc-400'}`}
-                        >
-                          M
-                        </button>
-                        <button
-                          onClick={() => {
-                            const solo = !st.solo;
-                            setTrackState((prev) => ({ ...prev, [track.id]: { ...st, solo } }));
-                            audioEngine.setTrackSolo(track.id, solo);
-                          }}
-                          className={`py-1 rounded text-xs font-bold ${st.solo ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400'}`}
-                        >
-                          S
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-                {(!activeSong || activeSong.tracks.length === 0) && (
-                  <div className="w-full flex flex-col items-center justify-center text-zinc-500">
-                    <Music className="w-10 h-10 mb-2 opacity-40" />
-                    <p className="text-sm">Esta canción no tiene pistas aún. Súbelas en "Biblioteca & Stems".</p>
-                  </div>
-                )}
-              </div>
-
-              {/* PANEL DERECHO: CLICK/GUIDE + PAD PLAYER CONTINUO */}
-              <div className="col-span-3 flex flex-col gap-4">
-                {/* CLICK & GUIDE ENGINE */}
-                <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-indigo-400 flex items-center gap-1.5">
-                      <Radio className="w-4 h-4" /> Click & Guía
-                    </span>
-                    <button
-                      onClick={() => {
-                        const next = !clickEnabled;
-                        setClickEnabled(next);
-                        audioEngine.clickGuide?.configure({ enabled: next });
-                      }}
-                      className={`px-2.5 py-1 rounded text-xs font-bold ${clickEnabled ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-400'}`}
-                    >
-                      {clickEnabled ? 'ACTIVO' : 'MUTE'}
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <label className="text-zinc-400 block mb-1">Sonido</label>
-                      <select
-                        value={clickSound}
-                        onChange={(e) => {
-                          const val = e.target.value as ClickSoundType;
-                          setClickSound(val);
-                          audioEngine.clickGuide?.configure({ soundType: val });
-                        }}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5"
-                      >
-                        <option value="DIGITAL">Digital</option>
-                        <option value="WOODBLOCK">Woodblock</option>
-                        <option value="COWBELL">Cowbell</option>
-                        <option value="SOFT_TICK">Soft Tick</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-zinc-400 block mb-1">Subdivisión</label>
-                      <select
-                        value={subdivision}
-                        onChange={(e) => {
-                          const val = e.target.value as SubdivisionType;
-                          setSubdivision(val);
-                          audioEngine.clickGuide?.configure({ subdivision: val });
-                        }}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5"
-                      >
-                        <option value="QUARTER">Negras (1/4)</option>
-                        <option value="EIGHTH">Corcheas (1/8)</option>
-                        <option value="TRIPLET">Tresillos</option>
-                        <option value="SIXTEENTH">Semicorcheas</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-400">Conteo de entrada:</span>
-                    <select
-                      value={countInBars}
-                      onChange={(e) => setCountInBars(Number(e.target.value))}
-                      className="bg-zinc-950 border border-zinc-800 rounded px-2 py-1"
-                    >
-                      <option value={0}>Sin conteo</option>
-                      <option value={1}>1 Compás</option>
-                      <option value={2}>2 Compases</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* PAD PLAYER CONTINUO */}
-                <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-3 flex-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-purple-400">Ambient Pad Player</span>
-                    <button
-                      onClick={() => {
-                        if (padActive) {
-                          audioEngine.padPlayer?.stop(2.0);
-                          setPadActive(false);
-                          deviceManager.sendCommand('PAD_TOGGLE', { padActive: false });
-                        } else {
-                          audioEngine.padPlayer?.play(padKey, 2.0);
-                          setPadActive(true);
-                          deviceManager.sendCommand('PAD_TOGGLE', { padActive: true, padKey });
-                        }
-                      }}
-                      className={`px-3 py-1 rounded text-xs font-bold ${padActive ? 'bg-purple-600 text-white' : 'bg-zinc-800 text-zinc-300'}`}
-                    >
-                      {padActive ? 'DETENER PAD' : 'INICIAR PAD'}
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {CHROMATIC_SCALE.map((k) => (
-                      <button
-                        key={k}
-                        onClick={() => {
-                          setPadKey(k);
-                          if (padActive) {
-                            audioEngine.padPlayer?.play(k, 2.0);
-                            deviceManager.sendCommand('PAD_KEY', { padKey: k });
-                          }
-                        }}
-                        className={`py-1.5 rounded text-xs font-bold border ${
-                          padKey === k
-                            ? 'bg-purple-600 border-purple-400 text-white'
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
-                        }`}
-                      >
-                        {k}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs text-zinc-400 mb-1">
-                      <span>Volumen Pad</span>
-                      <span>{Math.round(padVolume * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.02"
-                      value={padVolume}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        setPadVolume(v);
-                        audioEngine.padPlayer?.setVolume(v);
-                      }}
-                      className="w-full accent-purple-500"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <>
+            <DirectorPlaybackView
+              songs={songs}
+              setlists={setlists}
+              activeSetlist={activeSetlist}
+              setActiveSetlist={setActiveSetlist}
+              activeSong={activeSong}
+              activeArrangement={activeArrangement}
+              telemetry={telemetry}
+              trackState={trackState}
+              setTrackState={setTrackState}
+              clickEnabled={clickEnabled}
+              setClickEnabled={setClickEnabled}
+              clickSound={clickSound}
+              setClickSound={setClickSound}
+              subdivision={subdivision}
+              setSubdivision={setSubdivision}
+              padActive={padActive}
+              setPadActive={setPadActive}
+              padKey={padKey}
+              setPadKey={setPadKey}
+              padVolume={padVolume}
+              setPadVolume={setPadVolume}
+              padPreset={padPreset}
+              setPadPreset={setPadPreset}
+              audioEngine={effectiveAudioEngine}
+              deviceManager={deviceManager}
+              onSelectSong={selectSong}
+              onPlay={handlePlay}
+              onPause={handlePause}
+              onStop={handleStop}
+              onLoadLocalOnly={handleLoadLocalOnly}
+              onOpenLibrary={() => setActiveTab('LIBRARY')}
+              onOpenSections={() => setActiveTab('SECTIONS')}
+              onOpenSetlists={() => setActiveTab('SETLISTS')}
+              onOpenAnalyzer={
+                localMode
+                  ? () => {
+                      setIsAnalyzerOpen(true);
+                      if (!analysisResult) void handleAnalyzeLocal();
+                    }
+                  : undefined
+              }
+              isAnalyzing={isAnalyzing}
+              detectedSummary={detectedSummary}
+              mixPeaks={localMode ? mixPeaks : undefined}
+              trackRoutes={localMode ? trackRoutes : undefined}
+              trackRouteMap={localMode ? trackRouteMap : undefined}
+              onChangeTrackRoute={
+                localMode
+                  ? (trackId, routeId) => getLocalEngine().setTrackRoute(trackId, routeId)
+                  : undefined
+              }
+              onRefreshOutputs={
+                localMode
+                  ? () => {
+                      void getLocalEngine().refreshOutputs();
+                    }
+                  : undefined
+              }
+              outputChannelCount={localMode ? outputChannelCount : undefined}
+            />
+            <TrackAnalyzerModal
+              isOpen={isAnalyzerOpen}
+              isAnalyzing={isAnalyzing}
+              songTitle={activeSong?.title || 'Stems locales'}
+              initialResult={analysisResult}
+              onClose={() => setIsAnalyzerOpen(false)}
+              onReanalyze={() => void handleAnalyzeLocal()}
+              onApply={handleApplyAnalysis}
+            />
+          </>
         )}
 
-        {/* PESTAÑA BIBLIOTECA Y SUBIDA DE CARPETAS / STEMS */}
         {activeTab === 'LIBRARY' && (
           <div className="grid grid-cols-12 gap-6">
             <div className="col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-4">
@@ -946,9 +1169,29 @@ export default function App() {
                     type="file"
                     multiple
                     accept="audio/*"
-                    onChange={(e) => handleUploadStems(e.target.files)}
+                    onChange={(e) => setSelectedStemFiles(e.target.files)}
                     className="block w-full text-xs text-zinc-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:text-white hover:file:bg-zinc-700"
                   />
+                  <button
+                    type="button"
+                    disabled={!selectedStemFiles || selectedStemFiles.length === 0 || isUploadingStems}
+                    onClick={() => handleUploadStems(selectedStemFiles)}
+                    className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
+                  >
+                    {isUploadingStems
+                      ? 'Subiendo archivos...'
+                      : selectedStemFiles && selectedStemFiles.length > 0
+                        ? `Subir ${selectedStemFiles.length} archivo(s) a "${activeSong.title}"`
+                        : 'Subir archivos'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectedStemFiles || selectedStemFiles.length === 0}
+                    onClick={() => handleLoadLocalOnly(selectedStemFiles)}
+                    className="w-full py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
+                  >
+                    Cargar solo en mezclador (sin subir)
+                  </button>
                 </div>
               )}
             </div>

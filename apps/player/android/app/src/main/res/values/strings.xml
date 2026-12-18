@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sanctum Player</string>
+    <string name="title_activity_main">Sanctum Player</string>
+    <string name="package_name">com.sanctumaudio.player</string>
+    <string name="custom_url_scheme">com.sanctumaudio.player</string>
+</resources>

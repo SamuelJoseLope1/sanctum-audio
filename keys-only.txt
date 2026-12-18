@@ -1,0 +1,2959 @@
+﻿=== ARCHIVOS EN apps\keys ===
+apps\keys\index.html
+apps\keys\package.json
+apps\keys\postcss.config.js
+apps\keys\tailwind.config.js
+apps\keys\tsconfig.json
+apps\keys\vite.config.ts
+apps\keys\build\icon.ico
+apps\keys\build\icon.png
+apps\keys\build\installerHeader.bmp
+apps\keys\build\installerSidebar.bmp
+apps\keys\electron\main.cjs
+apps\keys\public\icon.png
+apps\keys\public\logo.svg
+apps\keys\src\App.tsx
+apps\keys\src\audioOutputRouter.ts
+apps\keys\src\AudioOutputSelector.tsx
+apps\keys\src\index.css
+apps\keys\src\main.tsx
+
+===== FILE: package.json =====
+{
+  "name": "sanctum-audio-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "dev:director": "npm --workspace=apps/director run dev",
+    "dev:player": "npm --workspace=apps/player run dev",
+    "build": "npm run build --workspaces --if-present",
+    "db:generate": "npm --workspace=apps/api run db:generate",
+    "db:push": "npm --workspace=apps/api run db:push",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  },
+  "allowScripts": {
+    "prisma@5.22.0": true,
+    "@prisma/client@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "electron-winstaller@5.4.0": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.21.5": true
+  }
+}
+
+
+===== FILE: apps\keys\index.html =====
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sanctum Keys</title>
+      <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="shortcut icon" type="image/png" href="./icon.png" />
+</head>
+  <body class="bg-zinc-950 text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+
+===== FILE: apps\keys\package.json =====
+{
+    "name":  "@sanctum/keys",
+    "version":  "1.1.0",
+    "description":  "Sanctum Keys - Live worship synth and layer rig",
+    "author":  "Sanctum Audio",
+    "private":  true,
+    "main":  "electron/main.cjs",
+    "scripts":  {
+                    "dev":  "vite --port 5175",
+                    "build":  "vite build",
+                    "package:win":  "electron-builder --win nsis"
+                },
+    "dependencies":  {
+                         "lucide-react":  "^0.454.0",
+                         "react":  "^18.3.1",
+                         "react-dom":  "^18.3.1",
+                         "spessasynth_lib":  "*"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "^18.3.1",
+                            "@types/react-dom":  "^18.3.1",
+                            "@vitejs/plugin-react":  "^4.3.1",
+                            "autoprefixer":  "^10.4.20",
+                            "electron":  "^33.2.1",
+                            "electron-builder":  "^26.18.0",
+                            "postcss":  "^8.4.47",
+                            "tailwindcss":  "^3.4.14",
+                            "typescript":  "^5.6.3",
+                            "vite":  "^5.4.21"
+                        },
+    "build":  {
+                  "appId":  "com.sanctum.keys",
+                  "productName":  "Sanctum Keys",
+                  "files":  [
+                                "dist/**/*",
+                                "electron/**/*",
+                                "package.json"
+                            ],
+                  "asar":  false,
+                  "win":  {
+                              "target":  [
+                                             "nsis"
+                                         ],
+                              "signAndEditExecutable":  false,
+                              "icon":  "build/icon.ico"
+                          },
+                  "nsis":  {
+                               "installerIcon":  "build/icon.ico",
+                               "uninstallerIcon":  "build/icon.ico",
+                               "oneClick":  false,
+                               "allowToChangeInstallationDirectory":  true,
+                               "createDesktopShortcut":  true,
+                               "createStartMenuShortcut":  true,
+                               "shortcutName":  "Sanctum Keys",
+                               "installerHeaderIcon":  "build/icon.ico",
+                               "installerSidebar":  "build/installerSidebar.bmp",
+                               "installerHeader":  "build/installerHeader.bmp"
+                           },
+                  "icon":  "build/icon.ico"
+              }
+}
+
+===== FILE: apps\keys\postcss.config.js =====
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {}
+  }
+};
+
+
+===== FILE: apps\keys\tailwind.config.js =====
+export default {
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  theme: { extend: {} },
+  plugins: []
+};
+
+
+===== FILE: apps\keys\tsconfig.json =====
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": false
+  },
+  "include": [
+    "src"
+  ]
+}
+
+===== FILE: apps\keys\vite.config.ts =====
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  base: './'
+});
+
+
+===== FILE: apps\keys\src\main.tsx =====
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+
+===== FILE: apps\keys\src\index.css =====
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+===== FILE: apps\keys\src\App.tsx =====
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertOctagon,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Radio,
+  RotateCcw,
+  Save,
+  Sun,
+  Moon,
+  Sliders,
+  Volume2,
+  VolumeX
+} from 'lucide-react';
+import { AudioOutputSelector } from './AudioOutputSelector';
+
+interface LayerModule {
+  id: string;
+  slot: string;
+  name: string;
+  color: 'amber' | 'emerald' | 'blue' | 'purple' | 'pink';
+  active: boolean;
+}
+
+interface SynthLayer {
+  id: string;
+  name: string;
+  sf2Name: string | null;
+  volume: number;
+  muted: boolean;
+  solo: boolean;
+  lowDb: number;
+  midDb: number;
+  highDb: number;
+  reverbMix: number;
+  transposeSemitones: number;
+  minNote: number;
+  maxNote: number;
+  modules: LayerModule[];
+}
+
+interface SnapshotItem {
+  id: string;
+  name: string;
+  layers: SynthLayer[];
+}
+
+interface SongPreset {
+  id: string;
+  title: string;
+  key: string;
+  nextKey: string;
+  bpm: number;
+}
+
+const MAX_LAYERS = 24;
+const KEYBOARD_MIN = 36; // C2
+const KEYBOARD_MAX = 96; // C7 (61 teclas)
+const KEYBOARD_SPAN = KEYBOARD_MAX - KEYBOARD_MIN;
+const PAD_NOTES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const COLORS: LayerModule['color'][] = ['amber', 'emerald', 'blue', 'purple', 'pink'];
+
+function midiToName(midi: number): string {
+  const name = NOTE_NAMES[midi % 12];
+  const octave = Math.floor(midi / 12) - 1;
+  return `${name}${octave}`;
+}
+
+function isBlackKey(midi: number): boolean {
+  return [1, 3, 6, 8, 10].includes(midi % 12);
+}
+
+function moduleBadgeClass(color: LayerModule['color'], active: boolean, light: boolean): string {
+  if (!active) {
+    return light
+      ? 'bg-slate-200/80 text-slate-500 border-slate-300'
+      : 'bg-[#2a2f3d] text-slate-400 border-white/5';
+  }
+  const map: Record<LayerModule['color'], string> = {
+    amber: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+    emerald: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+    blue: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+    purple: 'bg-violet-500/20 text-violet-300 border-violet-400/50',
+    pink: 'bg-pink-500/20 text-pink-300 border-pink-400/50'
+  };
+  return map[color];
+}
+
+function faderAccentClass(color: LayerModule['color']): string {
+  const map: Record<LayerModule['color'], string> = {
+    amber: 'accent-amber-400',
+    emerald: 'accent-emerald-400',
+    blue: 'accent-sky-400',
+    purple: 'accent-violet-400',
+    pink: 'accent-pink-400'
+  };
+  return map[color];
+}
+
+function createLayer(i: number): SynthLayer {
+  const presets = [
+    { name: 'Resonant | Hall', vol: 0.78, rev: 0.35, min: 48, max: 96, c: 'amber' as const },
+    { name: 'Altar Cell Pad', vol: 0.72, rev: 0.65, min: 36, max: 84, c: 'emerald' as const },
+    { name: 'Regal String Pad', vol: 0.52, rev: 0.5, min: 55, max: 96, c: 'blue' as const },
+    { name: 'Trance Lead', vol: 0.45, rev: 0.3, min: 60, max: 96, c: 'purple' as const },
+    { name: 'Synth Bass', vol: 0.68, rev: 0.1, min: 36, max: 59, c: 'pink' as const }
+  ];
+  const p = presets[i % presets.length];
+  return {
+    id: 'layer-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
+    name: p.name + (i >= presets.length ? ' #' + (i + 1) : ''),
+    sf2Name: null,
+    volume: p.vol,
+    muted: false,
+    solo: false,
+    lowDb: 0,
+    midDb: 0,
+    highDb: 0,
+    reverbMix: p.rev,
+    transposeSemitones: 0,
+    minNote: p.min,
+    maxNote: p.max,
+    modules: [
+      { id: 'm1-' + i, slot: 'Midi', name: i % 2 === 0 ? 'Octave Up' : 'Arpeggiator', color: p.c, active: false },
+      { id: 'm2-' + i, slot: 'Audio 01', name: i === 4 ? 'Bitcrusher' : 'Chorus', color: p.c, active: false },
+      { id: 'm3-' + i, slot: 'Audio 02', name: i === 1 ? 'Shimmer' : 'Delay', color: p.c, active: i === 1 },
+      { id: 'm4-' + i, slot: 'Audio 03', name: i === 1 ? 'Space Verb' : 'Pure Verb', color: p.c, active: i < 3 }
+    ]
+  };
+}
+
+export default function App() {
+  const [lightTheme, setLightTheme] = useState<boolean>(false);
+  const [audioOutputId, setAudioOutputId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('audioOut_keys') || 'default';
+    } catch {
+      return 'default';
+    }
+  });
+
+  const [songs] = useState<SongPreset[]>([
+    { id: 'sg1', title: 'Beyond Measure', key: 'C', nextKey: 'C', bpm: 71 },
+    { id: 'sg2', title: 'Make Room (G 6/8)', key: 'G', nextKey: 'A', bpm: 68 },
+    { id: 'sg3', title: 'C Lovely Grand Piano & Pad', key: 'C', nextKey: 'D', bpm: 74 },
+    { id: 'sg4', title: 'Peaceful Keys (Bb Grand/Lost in Thought)', key: 'Bb', nextKey: 'C', bpm: 66 },
+    { id: 'sg5', title: 'This is Amazing Grace (98/196 BPM)', key: 'G', nextKey: 'G', bpm: 98 }
+  ]);
+  const [activeSongId, setActiveSongId] = useState<string>('sg1');
+  const activeSong = songs.find((s) => s.id === activeSongId) || songs[0];
+
+  const [topTab, setTopTab] = useState<'Effects' | 'Notes'>('Effects');
+  const [patchLock, setPatchLock] = useState<boolean>(false);
+  const [masterVol, setMasterVol] = useState<number>(0.85);
+  const [padNote, setPadNote] = useState<string>('G');
+  const [padLevel, setPadLevel] = useState<number>(0.45);
+  const [brightness, setBrightness] = useState<number>(43);
+  const [shimmer, setShimmer] = useState<number>(0);
+
+  const [layers, setLayers] = useState<SynthLayer[]>(() => [
+    createLayer(0),
+    createLayer(1),
+    createLayer(2),
+    createLayer(3),
+    createLayer(4)
+  ]);
+  const [selectedLayerId, setSelectedLayerId] = useState<string>('');
+  const [snapshots, setSnapshots] = useState<SnapshotItem[]>([]);
+  const [activeSnapshotId, setActiveSnapshotId] = useState<string>('default');
+  const [sustain, setSustain] = useState<boolean>(false);
+  const [syncText, setSyncText] = useState<string>('Canal sanctum-sync listo');
+  const [activeKey, setActiveKey] = useState<number | null>(null);
+
+  const ctxRef = useRef<AudioContext | null>(null);
+  const activeStopsRef = useRef<(() => void)[]>([]);
+
+  const dragStateRef = useRef<{
+    layerId: string;
+    mode: 'left' | 'right' | 'move';
+    startX: number;
+    trackWidth: number;
+    origMin: number;
+    origMax: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!selectedLayerId && layers[0]) setSelectedLayerId(layers[0].id);
+  }, [layers, selectedLayerId]);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      const drag = dragStateRef.current;
+      if (!drag) return;
+      const dx = e.clientX - drag.startX;
+      const deltaNotes = Math.round((dx / Math.max(1, drag.trackWidth)) * KEYBOARD_SPAN);
+
+      setLayers((prev) =>
+        prev.map((l) => {
+          if (l.id !== drag.layerId) return l;
+          if (drag.mode === 'left') {
+            const nextMin = Math.max(KEYBOARD_MIN, Math.min(drag.origMax - 1, drag.origMin + deltaNotes));
+            return { ...l, minNote: nextMin };
+          }
+          if (drag.mode === 'right') {
+            const nextMax = Math.min(KEYBOARD_MAX, Math.max(drag.origMin + 1, drag.origMax + deltaNotes));
+            return { ...l, maxNote: nextMax };
+          }
+          const span = drag.origMax - drag.origMin;
+          let nextMin = drag.origMin + deltaNotes;
+          nextMin = Math.max(KEYBOARD_MIN, Math.min(KEYBOARD_MAX - span, nextMin));
+          return { ...l, minNote: nextMin, maxNote: nextMin + span };
+        })
+      );
+    };
+
+    const onMouseUp = () => {
+      dragStateRef.current = null;
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    const mediaEls = Array.from(document.querySelectorAll('audio, video')) as HTMLMediaElement[];
+    mediaEls.forEach((el) => {
+      const s = (el as any).setSinkId;
+      if (typeof s === 'function') s.call(el, audioOutputId).catch(() => {});
+    });
+    const ctx = ctxRef.current as any;
+    if (ctx && typeof ctx.setSinkId === 'function') {
+      ctx.setSinkId(audioOutputId).catch(() => {});
+    }
+  }, [audioOutputId]);
+
+  useEffect(() => {
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel('sanctum-sync');
+      ch.onmessage = (ev) => {
+        if (ev.data?.type === 'SONG_SYNC') {
+          setSyncText(
+            'Director: ' +
+              (ev.data.songTitle || 'Cancion') +
+              ' · ' +
+              (ev.data.key || 'C') +
+              ' · ' +
+              (ev.data.bpm || 120) +
+              ' BPM'
+          );
+        }
+      };
+    } catch {}
+    return () => {
+      try {
+        ch?.close();
+      } catch {}
+    };
+  }, []);
+
+  async function ensureAudio(): Promise<AudioContext> {
+    if (!ctxRef.current) {
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      ctxRef.current = new AC();
+      const anyCtx = ctxRef.current as any;
+      if (typeof anyCtx.setSinkId === 'function') {
+        await anyCtx.setSinkId(audioOutputId).catch(() => {});
+      }
+    }
+    if (ctxRef.current.state === 'suspended') {
+      await ctxRef.current.resume();
+    }
+    return ctxRef.current;
+  }
+
+  function panic() {
+    activeStopsRef.current.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
+    activeStopsRef.current = [];
+  }
+
+  async function playNote(midiNote: number) {
+    setActiveKey(midiNote);
+    setTimeout(() => setActiveKey((k) => (k === midiNote ? null : k)), 220);
+    const ctx = await ensureAudio();
+    const hasSolo = layers.some((l) => l.solo);
+
+    layers.forEach((layer, idx) => {
+      if (layer.muted || (hasSolo && !layer.solo)) return;
+      if (midiNote < layer.minNote || midiNote > layer.maxNote) return;
+
+      const transposed = Math.max(0, Math.min(127, midiNote + layer.transposeSemitones));
+      const freq = 440 * Math.pow(2, (transposed - 69) / 12);
+
+      const osc = ctx.createOscillator();
+      const lowEq = ctx.createBiquadFilter();
+      const midEq = ctx.createBiquadFilter();
+      const highEq = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
+      osc.frequency.value = freq;
+
+      lowEq.type = 'lowshelf';
+      lowEq.frequency.value = 250;
+      lowEq.gain.value = layer.lowDb;
+
+      midEq.type = 'peaking';
+      midEq.frequency.value = 1200;
+      midEq.Q.value = 1.0;
+      midEq.gain.value = layer.midDb;
+
+      highEq.type = 'highshelf';
+      highEq.frequency.value = 4000;
+      highEq.gain.value = layer.highDb;
+
+      const amp = Math.max(0.001, layer.volume * masterVol * 0.14);
+      gain.gain.setValueAtTime(amp, ctx.currentTime);
+
+      osc.connect(lowEq);
+      lowEq.connect(midEq);
+      midEq.connect(highEq);
+      highEq.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start();
+      const stopFn = () => {
+        try {
+          gain.gain.setTargetAtTime(0.00001, ctx.currentTime, 0.025);
+          osc.stop(ctx.currentTime + 0.06);
+        } catch {}
+      };
+      activeStopsRef.current.push(stopFn);
+      if (!sustain) {
+        setTimeout(stopFn, 280);
+      }
+    });
+  }
+
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
+
+  const shellClass = lightTheme
+    ? 'min-h-screen bg-[#eef2f6] text-slate-900 select-none flex flex-col text-xs'
+    : 'min-h-screen bg-[#0a0d14] text-slate-100 select-none flex flex-col text-xs';
+  const panelClass = lightTheme
+    ? 'bg-white border border-slate-200 shadow-sm'
+    : 'bg-[#121622] border border-white/10';
+  const subPanelClass = lightTheme
+    ? 'bg-slate-100 border border-slate-200'
+    : 'bg-[#191e2e] border border-white/5';
+
+  const whiteKeys: number[] = [];
+  for (let n = KEYBOARD_MIN; n <= KEYBOARD_MAX; n++) {
+    if (!isBlackKey(n)) whiteKeys.push(n);
+  }
+
+  return (
+    <div className={shellClass}>
+      {/* Barra Superior */}
+      <header className={`${panelClass} px-3 py-2 flex flex-wrap items-center justify-between gap-2`}>
+        <div className="flex items-center gap-3">
+          <div className="font-bold tracking-tight text-sm flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block" />
+            <span>sanctum keys</span>
+          </div>
+          <span className="text-[11px] text-emerald-400 hidden xl:flex items-center gap-1">
+            <Radio className="w-3 h-3" /> {syncText}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className={`${subPanelClass} px-2.5 py-1 rounded-md flex items-center gap-2`}>
+            <span className="text-slate-400">Play in</span>
+            <span className="font-bold text-indigo-400">{activeSong?.key || 'C'}</span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-400">Next in</span>
+            <span className="font-bold">{activeSong?.nextKey || 'C'}</span>
+          </div>
+
+          <div className={`${subPanelClass} px-2.5 py-1 rounded-md flex items-center gap-2`}>
+            <span className="font-mono font-bold">{activeSong?.bpm || 71} BPM</span>
+            <button
+              type="button"
+              onClick={() => setPatchLock((v) => !v)}
+              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                patchLock ? 'bg-indigo-600 text-white' : 'bg-white/10 text-slate-300'
+              }`}
+            >
+              Patch Lock
+            </button>
+          </div>
+
+          <div className={`${subPanelClass} p-0.5 rounded-md flex`}>
+            {(['Effects', 'Notes'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTopTab(t)}
+                className={`px-2.5 py-1 rounded text-[11px] font-semibold ${
+                  topTab === t ? 'bg-indigo-600 text-white' : 'text-slate-400'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={panic}
+            className="px-2.5 py-1.5 rounded-md bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-300 font-bold flex items-center gap-1"
+          >
+            <AlertOctagon className="w-3.5 h-3.5" /> Panic
+          </button>
+
+          <div className={`${subPanelClass} px-2.5 py-1 rounded-md flex items-center gap-2`}>
+            <span className="text-slate-400">Master</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={masterVol}
+              onChange={(e) => setMasterVol(parseFloat(e.target.value))}
+              className="w-20 accent-indigo-500"
+            />
+            <span className="font-mono w-9 text-right">{Math.round(masterVol * 100)}%</span>
+          </div>
+
+          <AudioOutputSelector
+            storageKey="audioOut_keys"
+            value={audioOutputId}
+            onChange={setAudioOutputId}
+            label="Salida"
+          />
+
+          <button
+            type="button"
+            onClick={() => setLightTheme((v) => !v)}
+            title="Cambiar entre modo oscuro y claro"
+            className={`${subPanelClass} p-1.5 rounded-md hover:border-indigo-400`}
+          >
+            {lightTheme ? <Moon className="w-4 h-4 text-slate-700" /> : <Sun className="w-4 h-4 text-amber-300" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Cuerpo Principal */}
+      <div className="flex-1 grid grid-cols-12 gap-2.5 p-2.5 min-h-[430px]">
+        {/* Columna Izquierda */}
+        <div className="col-span-12 lg:col-span-3 flex flex-col gap-2.5">
+          <div className={`${panelClass} rounded-xl p-2.5 flex flex-col justify-between flex-1`}>
+            <div>
+              <div className="text-[11px] font-semibold text-slate-400 mb-2 flex items-center justify-between">
+                <span>Keys at Church</span>
+                <span>{songs.length}</span>
+              </div>
+              <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+                {songs.map((s) => {
+                  const isAct = s.id === activeSong?.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setActiveSongId(s.id)}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium truncate transition ${
+                        isAct
+                          ? 'bg-indigo-600/25 border border-indigo-400/60 text-white'
+                          : lightTheme
+                          ? 'hover:bg-slate-100 text-slate-700'
+                          : 'hover:bg-white/5 text-slate-300'
+                      }`}
+                    >
+                      {s.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-2 mt-2 border-t border-white/10 flex items-center justify-between gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = songs.findIndex((s) => s.id === activeSong?.id);
+                  if (idx > 0) setActiveSongId(songs[idx - 1].id);
+                }}
+                className={`${subPanelClass} px-2.5 py-1 rounded-md flex items-center gap-1`}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (layers.length < MAX_LAYERS) {
+                    const nl = createLayer(layers.length);
+                    setLayers((p) => [...p, nl]);
+                    setSelectedLayerId(nl.id);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" /> Capa
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = songs.findIndex((s) => s.id === activeSong?.id);
+                  if (idx >= 0 && idx < songs.length - 1) setActiveSongId(songs[idx + 1].id);
+                }}
+                className={`${subPanelClass} px-2.5 py-1 rounded-md flex items-center gap-1`}
+              >
+                Next <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className={`${panelClass} rounded-xl p-2.5 space-y-2.5`}>
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-300">Tonalidad Pad: {padNote}</span>
+              <span className="text-[11px] font-mono text-indigo-400">{Math.round(padLevel * 100)}%</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {PAD_NOTES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setPadNote(n)}
+                  className={`py-1.5 rounded-md font-bold text-[11px] border ${
+                    padNote === n
+                      ? 'bg-indigo-500 text-white border-indigo-300'
+                      : `${subPanelClass} text-slate-300`
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-1.5 pt-1">
+              <div className="flex justify-between text-[11px]">
+                <span>Pad Level</span>
+                <span>{Math.round(padLevel * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={padLevel}
+                onChange={(e) => setPadLevel(parseFloat(e.target.value))}
+                className="w-full accent-indigo-500"
+              />
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div>
+                  <div className="flex justify-between text-[10px] text-slate-400">
+                    <span>Brightness</span>
+                    <span>{brightness}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={brightness}
+                    onChange={(e) => setBrightness(parseInt(e.target.value, 10))}
+                    className="w-full accent-sky-400"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] text-slate-400">
+                    <span>Shimmer</span>
+                    <span>{shimmer}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={shimmer}
+                    onChange={(e) => setShimmer(parseInt(e.target.value, 10))}
+                    className="w-full accent-emerald-400"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Centro: Columnas Verticales con Fader Vertical + EQ Propio */}
+        <div className="col-span-12 lg:col-span-9 flex flex-col gap-2.5">
+          {topTab === 'Effects' ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 flex-1 overflow-x-auto">
+              {layers.slice(0, 5).map((layer, idx) => {
+                const isSel = selectedLayer?.id === layer.id;
+                const col = COLORS[idx % COLORS.length];
+                return (
+                  <div
+                    key={layer.id}
+                    onClick={() => setSelectedLayerId(layer.id)}
+                    className={`${panelClass} rounded-xl p-2 flex flex-col justify-between cursor-pointer transition ${
+                      isSel ? 'ring-2 ring-indigo-500/80' : ''
+                    }`}
+                  >
+                    {/* Encabezado y Módulos */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold truncate text-[11px]">{layer.name}</span>
+                        <span className="text-[9px] text-slate-400 font-mono shrink-0">
+                          {midiToName(layer.minNote)}-{midiToName(layer.maxNote)}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        {layer.modules.map((mod) => (
+                          <button
+                            key={mod.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLayers((prev) =>
+                                prev.map((l) =>
+                                  l.id === layer.id
+                                    ? {
+                                        ...l,
+                                        modules: l.modules.map((m) =>
+                                          m.id === mod.id ? { ...m, active: !m.active } : m
+                                        )
+                                      }
+                                    : l
+                                )
+                              );
+                            }}
+                            className={`w-full text-left px-2 py-1 rounded-md border transition ${moduleBadgeClass(
+                              mod.color,
+                              mod.active,
+                              lightTheme
+                            )}`}
+                          >
+                            <div className="text-[8px] opacity-75 leading-tight">{mod.slot}</div>
+                            <div className="font-semibold text-[10px] truncate">{mod.name}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Fader Vertical + EQ Individual de 3 Bandas */}
+                    <div
+                      className="pt-2 mt-2 border-t border-white/10 grid grid-cols-12 gap-1.5 items-center flex-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {/* Fader Vertical */}
+                      <div className="col-span-5 flex flex-col items-center justify-between h-36 py-1 rounded-lg bg-black/15">
+                        <span className="text-[9px] font-mono text-slate-400">
+                          {Math.round(layer.volume * 100)}%
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={layer.volume}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            setLayers((prev) =>
+                              prev.map((l) => (l.id === layer.id ? { ...l, volume: val } : l))
+                            );
+                          }}
+                          style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+                          className={`h-24 w-4 cursor-ns-resize ${faderAccentClass(col)}`}
+                        />
+                        <span className="text-[8px] uppercase tracking-wider text-slate-400">Vol</span>
+                      </div>
+
+                      {/* EQ Propio (Low / Mid / High) */}
+                      <div className="col-span-7 flex flex-col justify-between h-36 py-1 px-1 rounded-lg bg-black/15">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">EQ</span>
+                          <button
+                            type="button"
+                            title="Resetear EQ a 0 dB"
+                            onClick={() =>
+                              setLayers((prev) =>
+                                prev.map((l) =>
+                                  l.id === layer.id ? { ...l, lowDb: 0, midDb: 0, highDb: 0 } : l
+                                )
+                              )
+                            }
+                            className="text-slate-400 hover:text-indigo-400"
+                          >
+                            <RotateCcw className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div>
+                            <div className="flex justify-between text-[9px] text-slate-400">
+                              <span>HI</span>
+                              <span className="font-mono">{layer.highDb > 0 ? `+${layer.highDb}` : layer.highDb}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-12}
+                              max={12}
+                              step={1}
+                              value={layer.highDb}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                setLayers((prev) =>
+                                  prev.map((l) => (l.id === layer.id ? { ...l, highDb: val } : l))
+                                );
+                              }}
+                              className="w-full h-1.5 accent-sky-400"
+                            />
+                          </div>
+
+                          <div>
+                            <div className="flex justify-between text-[9px] text-slate-400">
+                              <span>MID</span>
+                              <span className="font-mono">{layer.midDb > 0 ? `+${layer.midDb}` : layer.midDb}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-12}
+                              max={12}
+                              step={1}
+                              value={layer.midDb}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                setLayers((prev) =>
+                                  prev.map((l) => (l.id === layer.id ? { ...l, midDb: val } : l))
+                                );
+                              }}
+                              className="w-full h-1.5 accent-emerald-400"
+                            />
+                          </div>
+
+                          <div>
+                            <div className="flex justify-between text-[9px] text-slate-400">
+                              <span>LOW</span>
+                              <span className="font-mono">{layer.lowDb > 0 ? `+${layer.lowDb}` : layer.lowDb}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-12}
+                              max={12}
+                              step={1}
+                              value={layer.lowDb}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                setLayers((prev) =>
+                                  prev.map((l) => (l.id === layer.id ? { ...l, lowDb: val } : l))
+                                );
+                              }}
+                              className="w-full h-1.5 accent-amber-400"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Botones Mute / Solo */}
+                    <div className="pt-2 flex items-center justify-between gap-1" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLayers((prev) =>
+                            prev.map((l) => (l.id === layer.id ? { ...l, muted: !l.muted } : l))
+                          )
+                        }
+                        className={`flex-1 py-1 rounded text-[10px] font-bold flex items-center justify-center gap-1 ${
+                          layer.muted ? 'bg-rose-600 text-white' : subPanelClass
+                        }`}
+                      >
+                        {layer.muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                        Mute
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLayers((prev) =>
+                            prev.map((l) => (l.id === layer.id ? { ...l, solo: !l.solo } : l))
+                          )
+                        }
+                        className={`px-2 py-1 rounded text-[10px] font-bold ${
+                          layer.solo ? 'bg-amber-400 text-slate-950' : subPanelClass
+                        }`}
+                      >
+                        S
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={`${panelClass} rounded-xl p-4 flex-1 space-y-3`}>
+              <div className="font-bold flex items-center gap-1.5">
+                <Sliders className="w-4 h-4 text-indigo-400" />
+                Notas y Transposicion: {selectedLayer?.name}
+              </div>
+              {selectedLayer && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex justify-between">
+                      <span>Transposicion (Semitonos)</span>
+                      <span className="font-mono">{selectedLayer.transposeSemitones} st</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-24}
+                      max={24}
+                      step={1}
+                      value={selectedLayer.transposeSemitones}
+                      onChange={(e) =>
+                        setLayers((p) =>
+                          p.map((x) =>
+                            x.id === selectedLayer.id ? { ...x, transposeSemitones: parseInt(e.target.value, 10) } : x
+                          )
+                        )
+                      }
+                      className="w-full accent-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between">
+                      <span>Reverb Mix</span>
+                      <span className="font-mono">{Math.round(selectedLayer.reverbMix * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={selectedLayer.reverbMix}
+                      onChange={(e) =>
+                        setLayers((p) =>
+                          p.map((x) => (x.id === selectedLayer.id ? { ...x, reverbMix: parseFloat(e.target.value) } : x))
+                        )
+                      }
+                      className="w-full accent-indigo-500"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Barra de Snapshots */}
+          <div className={`${panelClass} rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2`}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSnapshotId('default');
+                  setLayers((p) => p.map((l) => ({ ...l, muted: false })));
+                }}
+                className={`px-3 py-1 rounded-md font-semibold ${
+                  activeSnapshotId === 'default' ? 'bg-indigo-600 text-white' : subPanelClass
+                }`}
+              >
+                Default
+              </button>
+              {[2, 3, 4, 5].map((n) => {
+                const snapId = 'snap-' + n;
+                const saved = snapshots.find((s) => s.id === snapId);
+                return (
+                  <button
+                    key={snapId}
+                    type="button"
+                    onClick={() => {
+                      setActiveSnapshotId(snapId);
+                      if (saved) setLayers(saved.layers);
+                    }}
+                    className={`px-3 py-1 rounded-md font-semibold ${
+                      activeSnapshotId === snapId ? 'bg-indigo-600 text-white' : subPanelClass
+                    }`}
+                  >
+                    Snapshot {n}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSustain((s) => !s)}
+                className={`px-2.5 py-1 rounded-md font-semibold ${
+                  sustain ? 'bg-emerald-600 text-white' : subPanelClass
+                }`}
+              >
+                Sustain: {sustain ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = activeSnapshotId === 'default' ? 'snap-2' : activeSnapshotId;
+                  setSnapshots((prev) => {
+                    const filtered = prev.filter((x) => x.id !== targetId);
+                    return [...filtered, { id: targetId, name: targetId, layers: JSON.parse(JSON.stringify(layers)) }];
+                  });
+                }}
+                className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
+              >
+                <Save className="w-3.5 h-3.5" /> Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Zonas Arrastrables + Teclado Realista */}
+      <div className={`${panelClass} mx-2.5 mb-2.5 rounded-xl p-2.5 space-y-2`}>
+        <div className="space-y-1">
+          {layers.slice(0, 5).map((l, idx) => {
+            const leftPct = ((l.minNote - KEYBOARD_MIN) / KEYBOARD_SPAN) * 100;
+            const widthPct = ((l.maxNote - l.minNote) / KEYBOARD_SPAN) * 100;
+            const barColors = [
+              'bg-amber-400/90 text-slate-950',
+              'bg-emerald-400/90 text-slate-950',
+              'bg-sky-400/90 text-slate-950',
+              'bg-violet-400/90 text-white',
+              'bg-pink-400/90 text-slate-950'
+            ];
+            return (
+              <div
+                key={l.id}
+                className={`h-5 w-full rounded relative overflow-hidden ${
+                  lightTheme ? 'bg-slate-200/80' : 'bg-white/5'
+                }`}
+              >
+                <div
+                  onMouseDown={(e) => {
+                    const parent = e.currentTarget.parentElement;
+                    if (!parent) return;
+                    setSelectedLayerId(l.id);
+                    dragStateRef.current = {
+                      layerId: l.id,
+                      mode: 'move',
+                      startX: e.clientX,
+                      trackWidth: parent.getBoundingClientRect().width,
+                      origMin: l.minNote,
+                      origMax: l.maxNote
+                    };
+                  }}
+                  className={`absolute top-0 bottom-0 rounded flex items-center justify-between px-1 cursor-grab active:cursor-grabbing ${
+                    barColors[idx % barColors.length]
+                  } ${l.muted ? 'opacity-35' : ''}`}
+                  style={{ left: `${leftPct}%`, width: `${Math.max(4, widthPct)}%` }}
+                  title="Arrastra el centro para mover la zona o los bordes para ajustar el rango"
+                >
+                  <div
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      const parent = e.currentTarget.parentElement?.parentElement;
+                      if (!parent) return;
+                      dragStateRef.current = {
+                        layerId: l.id,
+                        mode: 'left',
+                        startX: e.clientX,
+                        trackWidth: parent.getBoundingClientRect().width,
+                        origMin: l.minNote,
+                        origMax: l.maxNote
+                      };
+                    }}
+                    className="w-2 h-full cursor-ew-resize bg-black/25 rounded-l shrink-0"
+                  />
+                  <span className="text-[10px] font-bold truncate px-1 pointer-events-none">
+                    {l.name} ({midiToName(l.minNote)} - {midiToName(l.maxNote)})
+                  </span>
+                  <div
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      const parent = e.currentTarget.parentElement?.parentElement;
+                      if (!parent) return;
+                      dragStateRef.current = {
+                        layerId: l.id,
+                        mode: 'right',
+                        startX: e.clientX,
+                        trackWidth: parent.getBoundingClientRect().width,
+                        origMin: l.minNote,
+                        origMax: l.maxNote
+                      };
+                    }}
+                    className="w-2 h-full cursor-ew-resize bg-black/25 rounded-r shrink-0"
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="relative h-20 flex w-full select-none">
+          {whiteKeys.map((midi) => {
+            const isC = midi % 12 === 0;
+            const hasBlackRight = !isBlackKey(midi) && isBlackKey(midi + 1) && midi + 1 <= KEYBOARD_MAX;
+            const isPressed = activeKey === midi;
+            const isBlackPressed = activeKey === midi + 1;
+
+            return (
+              <div key={midi} className="relative flex-1 h-full">
+                <button
+                  type="button"
+                  onMouseDown={() => playNote(midi)}
+                  className={`w-full h-full border-r border-b border-slate-400/70 rounded-b flex items-end justify-center pb-1 transition ${
+                    isPressed
+                      ? 'bg-indigo-300'
+                      : lightTheme
+                      ? 'bg-white hover:bg-slate-100'
+                      : 'bg-slate-100 hover:bg-white'
+                  }`}
+                >
+                  {isC && (
+                    <span className="text-[9px] font-bold text-slate-500 pointer-events-none">
+                      {midiToName(midi)}
+                    </span>
+                  )}
+                </button>
+
+                {hasBlackRight && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      playNote(midi + 1);
+                    }}
+                    className={`absolute top-0 -right-[35%] w-[70%] h-[60%] z-20 rounded-b border border-black transition ${
+                      isBlackPressed ? 'bg-indigo-500' : 'bg-zinc-900 hover:bg-zinc-800'
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== FILE: apps\keys\src\audioOutputRouter.ts =====
+export interface AudioSinkDevice {
+
+  deviceId: string;
+
+  label: string;
+
+}
+
+
+
+export async function listAudioOutputDevices(): Promise<AudioSinkDevice[]> {
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+
+    return [{ deviceId: 'default', label: 'Salida predeterminada del sistema' }];
+
+  }
+
+  try {
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+
+    const outputs = devices
+
+      .filter((d) => d.kind === 'audiooutput')
+
+      .map((d, i) => ({
+
+        deviceId: d.deviceId || 'default',
+
+        label: d.label && d.label.trim().length > 0 ? d.label : 'Salida de audio #' + (i + 1)
+
+      }));
+
+    if (outputs.length === 0) {
+
+      return [{ deviceId: 'default', label: 'Salida predeterminada del sistema' }];
+
+    }
+
+    return outputs;
+
+  } catch {
+
+    return [{ deviceId: 'default', label: 'Salida predeterminada del sistema' }];
+
+  }
+
+}
+
+
+
+export async function applyOutputDeviceToMedia(
+
+  mediaEl: HTMLMediaElement | null | undefined,
+
+  deviceId: string
+
+): Promise<boolean> {
+
+  if (!mediaEl) return false;
+
+  const targetId = deviceId || 'default';
+
+  const anyEl = mediaEl as any;
+
+  if (typeof anyEl.setSinkId === 'function') {
+
+    try {
+
+      await anyEl.setSinkId(targetId);
+
+      return true;
+
+    } catch {
+
+      return false;
+
+    }
+
+  }
+
+  return false;
+
+}
+
+
+
+export async function applyOutputDeviceToContext(
+
+  ctx: AudioContext | null | undefined,
+
+  deviceId: string
+
+): Promise<boolean> {
+
+  if (!ctx) return false;
+
+  const targetId = deviceId || 'default';
+
+  const anyCtx = ctx as any;
+
+  if (typeof anyCtx.setSinkId === 'function') {
+
+    try {
+
+      await anyCtx.setSinkId(targetId);
+
+      return true;
+
+    } catch {
+
+      return false;
+
+    }
+
+  }
+
+  return false;
+
+}
+
+
+
+export async function applyOutputDeviceGlobal(
+
+  deviceId: string,
+
+  extraContexts: (AudioContext | null | undefined)[] = []
+
+): Promise<void> {
+
+  const targetId = deviceId || 'default';
+
+  const mediaEls = Array.from(document.querySelectorAll('audio, video')) as HTMLMediaElement[];
+
+  for (const el of mediaEls) {
+
+    await applyOutputDeviceToMedia(el, targetId);
+
+  }
+
+  const winCtx = (window as any).__sanctumAudioCtx as AudioContext | undefined;
+
+  const allCtx = [winCtx, ...extraContexts];
+
+  for (const c of allCtx) {
+
+    await applyOutputDeviceToContext(c, targetId);
+
+  }
+
+}
+
+
+
+===== FILE: apps\keys\src\AudioOutputSelector.tsx =====
+import React, { useEffect, useState } from 'react';
+
+import { Speaker, RefreshCw } from 'lucide-react';
+
+import { AudioSinkDevice, listAudioOutputDevices } from './audioOutputRouter';
+
+
+
+interface AudioOutputSelectorProps {
+
+  storageKey: string;
+
+  value: string;
+
+  onChange: (deviceId: string) => void;
+
+  label?: string;
+
+}
+
+
+
+export const AudioOutputSelector: React.FC<AudioOutputSelectorProps> = ({
+
+  storageKey,
+
+  value,
+
+  onChange,
+
+  label = 'Salida de Audio'
+
+}) => {
+
+  const [devices, setDevices] = useState<AudioSinkDevice[]>([
+
+    { deviceId: 'default', label: 'Salida predeterminada del sistema' }
+
+  ]);
+
+  const [loading, setLoading] = useState(false);
+
+
+
+  async function refreshDevices() {
+
+    setLoading(true);
+
+    const list = await listAudioOutputDevices();
+
+    setDevices(list);
+
+    setLoading(false);
+
+  }
+
+
+
+  useEffect(() => {
+
+    refreshDevices();
+
+    const onDeviceChange = () => {
+
+      refreshDevices();
+
+    };
+
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+
+      navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+
+    }
+
+    return () => {
+
+      if (navigator.mediaDevices && navigator.mediaDevices.removeEventListener) {
+
+        navigator.mediaDevices.removeEventListener('devicechange', onDeviceChange);
+
+      }
+
+    };
+
+  }, []);
+
+
+
+  return (
+
+    <div className="flex items-center gap-1.5 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs">
+
+      <Speaker className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+
+      <span className="text-zinc-400 shrink-0 hidden sm:inline">{label}:</span>
+
+      <select
+
+        value={value}
+
+        onChange={(e) => {
+
+          const nextId = e.target.value;
+
+          try {
+
+            localStorage.setItem(storageKey, nextId);
+
+          } catch {}
+
+          onChange(nextId);
+
+        }}
+
+        className="bg-transparent text-zinc-100 text-xs focus:outline-none max-w-[220px] truncate"
+
+      >
+
+        {devices.map((d) => (
+
+          <option key={d.deviceId} value={d.deviceId} className="bg-zinc-900 text-white">
+
+            {d.label}
+
+          </option>
+
+        ))}
+
+      </select>
+
+      <button
+
+        type="button"
+
+        onClick={refreshDevices}
+
+        title="Actualizar salidas de audio"
+
+        className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white"
+
+      >
+
+        <RefreshCw className={'w-3 h-3 ' + (loading ? 'animate-spin' : '')} />
+
+      </button>
+
+    </div>
+
+  );
+
+};
+
+
+
+===== FILE: apps\director\src\RotaryKnob.tsx =====
+import React, { useRef } from 'react';
+
+interface RotaryKnobProps {
+  value: number;
+  min?: number;
+  max?: number;
+  defaultValue?: number;
+  size?: number;
+  color?: string;
+  label?: string;
+  bipolar?: boolean;
+  onChange: (value: number) => void;
+  formatValue?: (value: number) => string;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeArc(cx: number, cy: number, r: number, startAngle: number, endAngle: number) {
+  if (Math.abs(endAngle - startAngle) < 0.1) return '';
+  const s = Math.min(startAngle, endAngle);
+  const e = Math.max(startAngle, endAngle);
+  const start = polarToCartesian(cx, cy, r, e);
+  const end = polarToCartesian(cx, cy, r, s);
+  const largeArc = e - s <= 180 ? '0' : '1';
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+export const RotaryKnob: React.FC<RotaryKnobProps> = ({
+  value,
+  min = 0,
+  max = 1,
+  defaultValue = 0.5,
+  size = 42,
+  color = '#f43f5e',
+  label,
+  bipolar = false,
+  onChange,
+  formatValue
+}) => {
+  const dragRef = useRef<{ startY: number; startVal: number } | null>(null);
+  const norm = Math.max(0, Math.min(1, (value - min) / (max - min || 1)));
+  const startDeg = -135;
+  const endDeg = 135;
+  const valDeg = startDeg + norm * (endDeg - startDeg);
+  const arcStart = bipolar ? 0 : startDeg;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size * 0.41;
+  const knobR = size * 0.30;
+  const pointer = polarToCartesian(cx, cy, knobR - 3, valDeg);
+  const pointerInner = polarToCartesian(cx, cy, knobR * 0.35, valDeg);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = { startY: e.clientY, startVal: value };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!dragRef.current) return;
+    const dy = dragRef.current.startY - e.clientY;
+    const range = max - min;
+    const next = Math.max(min, Math.min(max, dragRef.current.startVal + (dy / 110) * range));
+    onChange(next);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    dragRef.current = null;
+    try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch (_err) {}
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const step = (max - min) * 0.03;
+    const next = Math.max(min, Math.min(max, value + (e.deltaY < 0 ? step : -step)));
+    onChange(next);
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-0.5 select-none">
+      <div
+        role="slider"
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        title={formatValue ? formatValue(value) : value.toFixed(2)}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onWheel={handleWheel}
+        onDoubleClick={() => onChange(defaultValue)}
+        className="cursor-ns-resize relative flex items-center justify-center touch-none"
+        style={{ width: size, height: size }}
+      >
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <path
+            d={describeArc(cx, cy, r, startDeg, endDeg)}
+            fill="none"
+            stroke="rgba(148,163,184,0.18)"
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+          {Math.abs(valDeg - arcStart) > 0.6 && (
+            <path
+              d={describeArc(cx, cy, r, arcStart, valDeg)}
+              fill="none"
+              stroke={color}
+              strokeWidth={3.1}
+              strokeLinecap="round"
+              style={{ filter: `drop-shadow(0 0 4px ${color}99)` }}
+            />
+          )}
+          <circle cx={cx} cy={cy} r={knobR + 1.5} fill="#0a0d16" />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={knobR}
+            fill="url(#knobGrad)"
+            stroke="rgba(255,255,255,0.14)"
+            strokeWidth={1}
+          />
+          <defs>
+            <radialGradient id="knobGrad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#3b4358" />
+              <stop offset="100%" stopColor="#141824" />
+            </radialGradient>
+          </defs>
+          <line
+            x1={pointerInner.x}
+            y1={pointerInner.y}
+            x2={pointer.x}
+            y2={pointer.y}
+            stroke={color}
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+      {label && (
+        <span className="text-[9px] font-bold tracking-[0.09em] text-zinc-400 uppercase leading-none">
+          {label}
+        </span>
+      )}
+    </div>
+  );
+};
+
+export default RotaryKnob;
+
+===== FILE: packages\shared\src\index.ts =====
+import { z } from 'zod';
+
+export const MUSICAL_KEYS = [
+  'C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B',
+  'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'
+] as const;
+
+export const CHROMATIC_SCALE = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+export const TIME_SIGNATURES = [
+  '2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '9/8', '12/8'
+] as const;
+
+export const INSTRUMENT_CATEGORIES = [
+  'CLICK',
+  'GUIDE',
+  'DRUMS',
+  'PERCUSSION',
+  'BASS',
+  'ACOUSTIC_GUITAR',
+  'ELECTRIC_GUITAR',
+  'KEYS',
+  'SYNTH',
+  'PAD',
+  'STRINGS',
+  'BRASS',
+  'VOCALS',
+  'CHOIR',
+  'FX',
+  'OTHER'
+] as const;
+
+export type InstrumentCategory = typeof INSTRUMENT_CATEGORIES[number];
+
+export const SECTION_TYPES = [
+  'INTRO',
+  'VERSE',
+  'PRE_CHORUS',
+  'CHORUS',
+  'POST_CHORUS',
+  'BRIDGE',
+  'INSTRUMENTAL',
+  'SOLO',
+  'INTERLUDE',
+  'TAG',
+  'VAMP',
+  'OUTRO',
+  'ENDING'
+] as const;
+
+export type SectionType = typeof SECTION_TYPES[number];
+
+export type Role = 'OWNER' | 'ADMIN' | 'MUSIC_DIRECTOR' | 'MUSICIAN';
+export type SubscriptionPlan = 'FREE' | 'CHURCH' | 'PRO' | 'ENTERPRISE';
+
+export interface BusConfiguration {
+  id: string;
+  name: string;
+  outputChannelStart: number; // 0-based hardware channel index
+  isStereo: boolean;
+  volume: number; // 0 to 1.2
+  muted: boolean;
+}
+
+export interface TrackDTO {
+  id: string;
+  songId: string;
+  name: string;
+  category: InstrumentCategory;
+  fileKey: string;
+  fileUrl?: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  durationSeconds: number;
+  defaultVolume: number;
+  defaultPan: number; // -1.0 to 1.0
+  defaultMuted: boolean;
+  defaultSolo: boolean;
+  busId: string;
+  orderIndex: number;
+}
+
+export interface SectionDTO {
+  id: string;
+  arrangementId: string;
+  name: string;
+  type: SectionType;
+  startTime: number;
+  endTime: number;
+  loopEnabled: boolean;
+  loopCount: number; // 0 = infinito
+  color: string;
+  orderIndex: number;
+}
+
+export interface AutomationEventDTO {
+  id: string;
+  arrangementId: string;
+  name: string;
+  triggerType: 'TIME' | 'SECTION_ENTER';
+  triggerTime?: number;
+  triggerSectionId?: string;
+  targetType: 'TRACK_VOLUME' | 'TRACK_MUTE' | 'PAD_KEY' | 'PAD_ACTIVE' | 'MIDI_CC' | 'MIDI_NOTE';
+  targetId?: string; // trackId o canal MIDI
+  value: number;
+  stringValue?: string;
+  rampDurationMs?: number;
+}
+
+export interface MidiCueDTO {
+  id: string;
+  arrangementId: string;
+  name: string;
+  triggerTime: number;
+  channel: number; // 1-16
+  messageType: 'NOTE_ON' | 'NOTE_OFF' | 'CC' | 'PROGRAM_CHANGE';
+  data1: number; // Note number or CC controller (0-127)
+  data2: number; // Velocity or CC value (0-127)
+  integrationTarget?: 'PROPRESENTER' | 'OPENLP' | 'FREESHOW' | 'LIGHTING' | 'GENERIC';
+}
+
+export interface ArrangementDTO {
+  id: string;
+  songId: string;
+  name: string;
+  isDefault: boolean;
+  bpm: number;
+  musicalKey: string;
+  timeSignature: string;
+  sections: SectionDTO[];
+  automations: AutomationEventDTO[];
+  midiCues: MidiCueDTO[];
+}
+
+export interface SongDTO {
+  id: string;
+  organizationId: string;
+  title: string;
+  artist?: string;
+  bpm: number;
+  originalKey: string;
+  timeSignature: string;
+  durationSeconds: number;
+  category?: string;
+  tags: string[];
+  trimStartSeconds: number;
+  trimEndSeconds: number;
+  version: number;
+  tracks: TrackDTO[];
+  arrangements: ArrangementDTO[];
+  updatedAt: string;
+}
+
+export interface SetlistItemDTO {
+  id: string;
+  setlistId: string;
+  songId: string;
+  arrangementId: string;
+  orderIndex: number;
+  scheduledKey: string;
+  scheduledBpm: number;
+  transitionType: 'MANUAL' | 'AUTO_CROSSFADE' | 'AUTO_NEXT';
+  crossfadeSeconds: number;
+  notes?: string;
+  song?: SongDTO;
+}
+
+export interface SetlistDTO {
+  id: string;
+  organizationId: string;
+  title: string;
+  serviceDate?: string;
+  items: SetlistItemDTO[];
+  updatedAt: string;
+}
+
+// Eventos Realtime WebSocket (Director <-> Player)
+export interface RealtimeSessionState {
+  sessionId: string;
+  organizationId: string;
+  directorDeviceId: string;
+  setlistId: string | null;
+  activeSongId: string | null;
+  activeArrangementId: string | null;
+  activeSectionId: string | null;
+  isPlaying: boolean;
+  positionSeconds: number;
+  serverTimestamp: number;
+  tempoMultiplier: number;
+  semitoneShift: number;
+  loopSectionId: string | null;
+  padActive: boolean;
+  padKey: string;
+  padVolume: number;
+  trackOverrides: Record<string, { volume?: number; muted?: boolean; solo?: boolean }>;
+}
+
+// Utilidades de reconocimiento automático de pistas por nombre de archivo
+export function detectInstrumentCategory(filename: string): InstrumentCategory {
+  const clean = filename.toLowerCase().replace(/[^a-z0-9]/g, ' ');
+  if (/(click|metronome|metro)/.test(clean)) return 'CLICK';
+  if (/(guide|guia|cue|cues|voz guia)/.test(clean)) return 'GUIDE';
+  if (/(kick|snare|hat|hihat|tom|overhead|oh|cymbal|drum|bateria|loop)/.test(clean)) return 'DRUMS';
+  if (/(perc|shaker|tamb|conga|bongo|timbal|percusion)/.test(clean)) return 'PERCUSSION';
+  if (/(bass|sub|bajo|808)/.test(clean)) return 'BASS';
+  if (/(ag|acoustic|acustica|nylon)/.test(clean)) return 'ACOUSTIC_GUITAR';
+  if (/(eg|electric|guitar|gtr|lead|rhythm|electrica)/.test(clean)) return 'ELECTRIC_GUITAR';
+  if (/(piano|keys|rhodes|wurli|organ|clav|teclado)/.test(clean)) return 'KEYS';
+  if (/(synth|arp|lead synth|sintetizador)/.test(clean)) return 'SYNTH';
+  if (/(pad|warm|ambient|atmos|shimmer)/.test(clean)) return 'PAD';
+  if (/(string|violin|cello|viola|cuerdas)/.test(clean)) return 'STRINGS';
+  if (/(brass|horn|trumpet|sax|trombon|metales)/.test(clean)) return 'BRASS';
+  if (/(choir|coro|bgv|bv|vocals|voz|voces)/.test(clean)) return 'VOCALS';
+  if (/(fx|riser|swell|impact|reverse)/.test(clean)) return 'FX';
+  return 'OTHER';
+}
+
+export function getDefaultBusForCategory(category: InstrumentCategory): string {
+  if (category === 'CLICK') return 'bus-click';
+  if (category === 'GUIDE') return 'bus-guide';
+  if (category === 'BASS' || category === 'DRUMS' || category === 'PERCUSSION') return 'bus-rhythm';
+  return 'bus-music';
+}
+
+export function calculateSemitoneShift(fromKey: string, toKey: string): number {
+  const normalize = (k: string) => k.replace('m', '').replace('#', 'b');
+  const map: Record<string, number> = {
+    'C': 0, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5,
+    'Gb': 6, 'F#': 6, 'G': 7, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11
+  };
+  const start = map[fromKey.replace('m', '')] ?? 0;
+  const end = map[toKey.replace('m', '')] ?? 0;
+  let diff = end - start;
+  if (diff > 6) diff -= 12;
+  if (diff < -6) diff += 12;
+  return diff;
+}
+
+export const RegisterSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+  fullName: z.string().min(2),
+  organizationName: z.string().min(2).optional()
+});
+
+export const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  deviceName: z.string().optional(),
+  devicePlatform: z.string().optional()
+});
+
+
+===== FILE: packages\audio-core\src\index.ts =====
+export * from './AudioEngine';
+export * from './ClickGuideEngine';
+export * from './PadPlayerEngine';
+export * from './MIDIService';
+export * from './OfflineStorage';
+export * from './DeviceManager';
+
+
+===== FILE: packages\audio-core\src\MIDIService.ts =====
+import { MidiCueDTO } from '@sanctum/shared';
+
+export interface MidiDeviceInfo {
+  id: string;
+  name: string;
+  manufacturer: string;
+  state: string;
+}
+
+export class MIDIService {
+  private midiAccess: MIDIAccess | null = null;
+  private selectedInputIds: Set<string> = new Set();
+  private selectedOutputIds: Set<string> = new Set();
+  private midiMappings: Map<string, { action: string; targetId?: string }> = new Map();
+  private clockTimer: number | null = null;
+  private onMappedTrigger?: (action: string, targetId?: string) => void;
+
+  // Generador SMPTE LTC (Linear Timecode 30fps Biphase Mark)
+  private ltcNode: ScriptProcessorNode | null = null;
+  private ltcRunning = false;
+  private ltcCurrentSeconds = 0;
+
+  async init(onMappedTrigger?: (action: string, targetId?: string) => void): Promise<boolean> {
+    this.onMappedTrigger = onMappedTrigger;
+    if (typeof navigator === 'undefined' || !('requestMIDIAccess' in navigator)) {
+      return false;
+    }
+    try {
+      this.midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+      this.midiAccess.inputs.forEach((input) => {
+        this.selectedInputIds.add(input.id);
+        input.onmidimessage = (msg) => this.handleIncomingMidi(msg);
+      });
+      this.midiAccess.outputs.forEach((output) => {
+        this.selectedOutputIds.add(output.id);
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getDevices(): { inputs: MidiDeviceInfo[]; outputs: MidiDeviceInfo[] } {
+    if (!this.midiAccess) return { inputs: [], outputs: [] };
+    const inputs: MidiDeviceInfo[] = [];
+    const outputs: MidiDeviceInfo[] = [];
+
+    this.midiAccess.inputs.forEach((i) =>
+      inputs.push({ id: i.id, name: i.name || 'MIDI In', manufacturer: i.manufacturer || '', state: i.state })
+    );
+    this.midiAccess.outputs.forEach((o) =>
+      outputs.push({ id: o.id, name: o.name || 'MIDI Out', manufacturer: o.manufacturer || '', state: o.state })
+    );
+    return { inputs, outputs };
+  }
+
+  addMapping(channel: number, data1: number, action: string, targetId?: string) {
+    this.midiMappings.set(`${channel}:${data1}`, { action, targetId });
+  }
+
+  private handleIncomingMidi(event: MIDIMessageEvent) {
+    if (!event.data || event.data.length < 2) return;
+    const status = event.data[0];
+    const channel = (status & 0x0f) + 1;
+    const command = status & 0xf0;
+    const data1 = event.data[1];
+    const data2 = event.data[2] ?? 0;
+
+    // Note On (0x90) con velocity > 0 o CC (0xB0) con valor >= 64
+    if ((command === 0x90 && data2 > 0) || (command === 0xb0 && data2 >= 64)) {
+      const mapping = this.midiMappings.get(`${channel}:${data1}`);
+      if (mapping && this.onMappedTrigger) {
+        this.onMappedTrigger(mapping.action, mapping.targetId);
+      }
+    }
+  }
+
+  sendCue(cue: MidiCueDTO) {
+    if (!this.midiAccess) return;
+    const ch = Math.max(0, Math.min(15, cue.channel - 1));
+    let statusByte = 0x90 | ch;
+    if (cue.messageType === 'NOTE_OFF') statusByte = 0x80 | ch;
+    if (cue.messageType === 'CC') statusByte = 0xb0 | ch;
+    if (cue.messageType === 'PROGRAM_CHANGE') statusByte = 0xc0 | ch;
+
+    const bytes = cue.messageType === 'PROGRAM_CHANGE'
+      ? [statusByte, cue.data1 & 0x7f]
+      : [statusByte, cue.data1 & 0x7f, cue.data2 & 0x7f];
+
+    this.midiAccess.outputs.forEach((output) => {
+      if (this.selectedOutputIds.has(output.id)) {
+        output.send(bytes);
+      }
+    });
+  }
+
+  // Envía 24 pulsos MIDI Clock por negra (24 PPQN) para sincronizar pedaleras/consolas externas
+  startMidiClock(bpm: number) {
+    this.stopMidiClock();
+    if (!this.midiAccess) return;
+    this.sendRawBytes([0xfa]); // MIDI Start
+    const intervalMs = (60 / bpm / 24) * 1000;
+    this.clockTimer = window.setInterval(() => {
+      this.sendRawBytes([0xf8]); // MIDI Timing Clock
+    }, intervalMs);
+  }
+
+  stopMidiClock() {
+    if (this.clockTimer !== null) {
+      clearInterval(this.clockTimer);
+      this.clockTimer = null;
+      this.sendRawBytes([0xfc]); // MIDI Stop
+    }
+  }
+
+  private sendRawBytes(bytes: number[]) {
+    this.midiAccess?.outputs.forEach((output) => {
+      if (this.selectedOutputIds.has(output.id)) {
+        output.send(bytes);
+      }
+    });
+  }
+
+  // Genera señal SMPTE LTC (30 fps) codificada en audio para ProPresenter / Resolume / GrandMA
+  startSMPTEOutput(ctx: AudioContext, destinationNode: AudioNode, getPositionSeconds: () => number) {
+    this.stopSMPTEOutput();
+    this.ltcRunning = true;
+    const bufferSize = 2048;
+    const node = ctx.createScriptProcessor(bufferSize, 0, 1);
+    let phase = 0;
+
+    node.onaudioprocess = (e) => {
+      const out = e.outputBuffer.getChannelData(0);
+      if (!this.ltcRunning) {
+        out.fill(0);
+        return;
+      }
+      const pos = getPositionSeconds();
+      const totalFrames = Math.floor(pos * 30);
+      const frames = totalFrames % 30;
+      const secs = Math.floor(pos) % 60;
+      const mins = Math.floor(pos / 60) % 60;
+      const hours = Math.floor(pos / 3600) % 24;
+
+      // Construcción de palabra LTC de 80 bits por frame (2400 bits/seg a 30fps)
+      const bits = this.encodeLTCFrame(hours, mins, secs, frames);
+      const samplesPerBit = ctx.sampleRate / 2400;
+
+      for (let i = 0; i < out.length; i++) {
+        const bitIdx = Math.floor((phase / samplesPerBit)) % 80;
+        const bitVal = bits[bitIdx];
+        const subPhase = (phase % samplesPerBit) / samplesPerBit;
+        // Codificación Biphase Mark (BMC)
+        const polarity = bitVal === 1 ? (subPhase < 0.5 ? 0.6 : -0.6) : 0.6;
+        out[i] = polarity;
+        phase++;
+      }
+    };
+
+    node.connect(destinationNode);
+    this.ltcNode = node;
+  }
+
+  stopSMPTEOutput() {
+    this.ltcRunning = false;
+    if (this.ltcNode) {
+      try { this.ltcNode.disconnect(); } catch {}
+      this.ltcNode = null;
+    }
+  }
+
+  private encodeLTCFrame(h: number, m: number, s: number, f: number): Uint8Array {
+    const bits = new Uint8Array(80);
+    const setBCD = (val: number, unitsOffset: number, tensOffset: number, tensBits: number) => {
+      const units = val % 10;
+      const tens = Math.floor(val / 10);
+      for (let i = 0; i < 4; i++) bits[unitsOffset + i] = (units >> i) & 1;
+      for (let i = 0; i < tensBits; i++) bits[tensOffset + i] = (tens >> i) & 1;
+    };
+    setBCD(f, 0, 8, 2);
+    setBCD(s, 16, 24, 3);
+    setBCD(m, 32, 40, 3);
+    setBCD(h, 48, 56, 2);
+    // Sync word fijo de SMPTE LTC (bits 64..79 = 0x3FFD)
+    const syncWord = [0,0,1,1, 1,1,1,1, 1,1,1,1, 1,1,0,1];
+    for (let i = 0; i < 16; i++) bits[64 + i] = syncWord[i];
+    return bits;
+  }
+}
+
+
+===== FILE: packages\audio-core\src\PadPlayerEngine.ts =====
+import { CHROMATIC_SCALE } from '@sanctum/shared';
+
+const KEY_FREQUENCIES: Record<string, number> = {
+  'C': 130.81,
+  'Db': 138.59,
+  'D': 146.83,
+  'Eb': 155.56,
+  'E': 164.81,
+  'F': 174.61,
+  'F#': 185.00,
+  'G': 196.00,
+  'Ab': 207.65,
+  'A': 220.00,
+  'Bb': 233.08,
+  'B': 246.94
+};
+
+export type PadPresetType = 'WARM_SHIMMER' | 'ANALOG_WORSHIP' | 'DEEP_FOUNDATION' | 'CUSTOM_BUFFER';
+
+export class PadPlayerEngine {
+  private ctx: AudioContext;
+  private outputGain: GainNode;
+  private activeNodes: { stop: (fadeSec: number) => void } | null = null;
+  private isPlaying = false;
+  private currentKey = 'C';
+  private volume = 0.45;
+  private preset: PadPresetType = 'WARM_SHIMMER';
+  private customBuffers: Map<string, AudioBuffer> = new Map();
+
+  constructor(ctx: AudioContext, destinationNode: AudioNode) {
+    this.ctx = ctx;
+    this.outputGain = ctx.createGain();
+    this.outputGain.gain.value = this.volume;
+    this.outputGain.connect(destinationNode);
+  }
+
+  setVolume(vol: number) {
+    this.volume = Math.max(0, Math.min(1.2, vol));
+    this.outputGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.08);
+  }
+
+  setPreset(preset: PadPresetType) {
+    this.preset = preset;
+    if (this.isPlaying) {
+      this.play(this.currentKey, 1.5);
+    }
+  }
+
+  loadCustomPadBuffer(key: string, buffer: AudioBuffer) {
+    const cleanKey = key.replace('m', '');
+    this.customBuffers.set(cleanKey, buffer);
+  }
+
+  play(key: string, crossfadeSeconds = 2.0) {
+    const cleanKey = key.replace('m', '');
+    this.currentKey = cleanKey;
+
+    if (this.activeNodes) {
+      this.activeNodes.stop(crossfadeSeconds);
+      this.activeNodes = null;
+    }
+
+    this.isPlaying = true;
+    const now = this.ctx.currentTime;
+
+    // Si el usuario cargó un pad personalizado para esta tonalidad, reproducirlo en loop continuo
+    const customBuf = this.customBuffers.get(cleanKey);
+    if (customBuf) {
+      const source = this.ctx.createBufferSource();
+      source.buffer = customBuf;
+      source.loop = true;
+
+      const voiceGain = this.ctx.createGain();
+      voiceGain.gain.setValueAtTime(0.0001, now);
+      voiceGain.gain.linearRampToValueAtTime(1.0, now + crossfadeSeconds);
+
+      source.connect(voiceGain);
+      voiceGain.connect(this.outputGain);
+      source.start(now);
+
+      this.activeNodes = {
+        stop: (fadeOutSec: number) => {
+          const t = this.ctx.currentTime;
+          voiceGain.gain.cancelScheduledValues(t);
+          voiceGain.gain.setValueAtTime(voiceGain.gain.value, t);
+          voiceGain.gain.linearRampToValueAtTime(0.0001, t + fadeOutSec);
+          setTimeout(() => {
+            try { source.stop(); source.disconnect(); } catch {}
+          }, fadeOutSec * 1000 + 100);
+        }
+      };
+      return;
+    }
+
+    // Síntesis multi-oscilador cálida (Fundamental + Quinta + Octava + Shimmer filtrado)
+    const rootFreq = KEY_FREQUENCIES[cleanKey] || KEY_FREQUENCIES['C'];
+    const ratios = this.preset === 'DEEP_FOUNDATION'
+      ? [0.5, 1.0, 1.498, 2.0]
+      : this.preset === 'ANALOG_WORSHIP'
+      ? [1.0, 1.003, 1.498, 2.0, 2.996]
+      : [1.0, 1.498, 2.0, 2.004, 3.0];
+
+    const voiceGain = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(this.preset === 'WARM_SHIMMER' ? 920 : 680, now);
+    filter.Q.value = 1.2;
+
+    voiceGain.gain.setValueAtTime(0.0001, now);
+    voiceGain.gain.linearRampToValueAtTime(0.85, now + crossfadeSeconds);
+
+    filter.connect(voiceGain);
+    voiceGain.connect(this.outputGain);
+
+    const oscillators: OscillatorNode[] = ratios.map((ratio, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(rootFreq * ratio, now);
+      osc.detune.setValueAtTime((idx - 2) * 4, now);
+      const oscGain = this.ctx.createGain();
+      oscGain.gain.value = 0.16 / ratios.length;
+      osc.connect(oscGain);
+      oscGain.connect(filter);
+      osc.start(now);
+      return osc;
+    });
+
+    this.activeNodes = {
+      stop: (fadeOutSec: number) => {
+        const t = this.ctx.currentTime;
+        voiceGain.gain.cancelScheduledValues(t);
+        voiceGain.gain.setValueAtTime(voiceGain.gain.value, t);
+        voiceGain.gain.linearRampToValueAtTime(0.0001, t + fadeOutSec);
+        setTimeout(() => {
+          oscillators.forEach((osc) => {
+            try { osc.stop(); osc.disconnect(); } catch {}
+          });
+        }, fadeOutSec * 1000 + 100);
+      }
+    };
+  }
+
+  stop(fadeOutSeconds = 2.5) {
+    this.isPlaying = false;
+    if (this.activeNodes) {
+      this.activeNodes.stop(fadeOutSeconds);
+      this.activeNodes = null;
+    }
+  }
+
+  getState() {
+    return {
+      isPlaying: this.isPlaying,
+      currentKey: this.currentKey,
+      volume: this.volume,
+      preset: this.preset
+    };
+  }
+}
+
+
+===== FILE: packages\audio-core\src\DeviceManager.ts =====
+import { io, Socket } from 'socket.io-client';
+import { RealtimeSessionState } from '@sanctum/shared';
+
+export class DeviceManager {
+  private socket: Socket | null = null;
+  private clockOffsetMs = 0;
+  private organizationId = '';
+  private deviceId = '';
+  private role: 'DIRECTOR' | 'PLAYER' = 'PLAYER';
+
+  connect(params: {
+    apiUrl: string;
+    organizationId: string;
+    userId: string;
+    deviceId: string;
+    deviceName: string;
+    role: 'DIRECTOR' | 'PLAYER';
+    onStateUpdate: (state: RealtimeSessionState) => void;
+    onDevicesUpdate?: (devices: any[]) => void;
+    onConnectionChange?: (connected: boolean) => void;
+  }) {
+    this.organizationId = params.organizationId;
+    this.deviceId = params.deviceId;
+    this.role = params.role;
+
+    if (this.socket) {
+      this.socket.disconnect();
+    }
+
+    this.socket = io(params.apiUrl, {
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000
+    });
+
+    this.socket.on('connect', () => {
+      params.onConnectionChange?.(true);
+      this.socket?.emit('session:join', {
+        organizationId: params.organizationId,
+        userId: params.userId,
+        deviceId: params.deviceId,
+        deviceName: params.deviceName,
+        role: params.role
+      });
+      this.syncClock();
+    });
+
+    this.socket.on('disconnect', () => {
+      params.onConnectionChange?.(false);
+    });
+
+    this.socket.on('clock:pong', (data: { clientSentAt: number; serverTime: number }) => {
+      const now = Date.now();
+      const rtt = now - data.clientSentAt;
+      this.clockOffsetMs = data.serverTime + rtt / 2 - now;
+    });
+
+    this.socket.on('session:state', (state: RealtimeSessionState) => {
+      params.onStateUpdate(state);
+    });
+
+    this.socket.on('session:devices', (devices: any[]) => {
+      params.onDevicesUpdate?.(devices);
+    });
+  }
+
+  syncClock() {
+    this.socket?.emit('clock:ping', Date.now());
+  }
+
+  getEstimatedServerTime(): number {
+    return Date.now() + this.clockOffsetMs;
+  }
+
+  sendCommand(command: string, patch: Partial<RealtimeSessionState>) {
+    if (!this.socket || !this.organizationId) return;
+    this.socket.emit('session:command', {
+      organizationId: this.organizationId,
+      command,
+      patch
+    });
+  }
+
+  disconnect() {
+    this.socket?.disconnect();
+    this.socket = null;
+  }
+}
+
+export const deviceManager = new DeviceManager();
+
+
+===== FILE: packages\audio-core\src\AudioEngine.ts =====
+import {
+  SongDTO,
+  ArrangementDTO,
+  SectionDTO,
+  BusConfiguration,
+  AutomationEventDTO,
+  MidiCueDTO,
+  calculateSemitoneShift
+} from '@sanctum/shared';
+import { offlineStorage } from './OfflineStorage';
+import { ClickGuideEngine, ClickSoundType, SubdivisionType } from './ClickGuideEngine';
+import { PadPlayerEngine, PadPresetType } from './PadPlayerEngine';
+import { MIDIService } from './MIDIService';
+
+interface LoadedTrackNode {
+  trackId: string;
+  name: string;
+  buffer: AudioBuffer;
+  source: AudioBufferSourceNode | null;
+  gainNode: GainNode;
+  panNode: StereoPannerNode;
+  analyser: AnalyserNode;
+  volume: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  busId: string;
+}
+
+export interface EngineTelemetry {
+  isPlaying: boolean;
+  positionSeconds: number;
+  durationSeconds: number;
+  activeSectionId: string | null;
+  loopSectionId: string | null;
+  tempoMultiplier: number;
+  semitoneShift: number;
+  trackMeters: Record<string, number>; // Nivel RMS 0..1 por pista
+  masterMeter: number;
+}
+
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private mergerNode: ChannelMergerNode | null = null;
+  private busNodes: Map<string, { gain: GainNode; config: BusConfiguration }> = new Map();
+  private masterAnalyser: AnalyserNode | null = null;
+
+  private tracks: Map<string, LoadedTrackNode> = new Map();
+  private currentSong: SongDTO | null = null;
+  private currentArrangement: ArrangementDTO | null = null;
+
+  private isPlaying = false;
+  private startContextTime = 0;
+  private pauseOffsetSeconds = 0;
+  private tempoMultiplier = 1.0;
+  private semitoneShift = 0;
+  private loopSection: SectionDTO | null = null;
+
+  private triggeredAutomations: Set<string> = new Set();
+  private triggeredMidiCues: Set<string> = new Set();
+  private lastSectionId: string | null = null;
+
+  public clickGuide!: ClickGuideEngine;
+  public padPlayer!: PadPlayerEngine;
+  public midiService: MIDIService = new MIDIService();
+
+  private onTelemetry?: (telemetry: EngineTelemetry) => void;
+  private onSongEnded?: () => void;
+  private rafId: number | null = null;
+
+  async init(
+    buses?: BusConfiguration[],
+    onTelemetry?: (telemetry: EngineTelemetry) => void,
+    onSongEnded?: () => void
+  ) {
+    this.onTelemetry = onTelemetry;
+    this.onSongEnded = onSongEnded;
+
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+
+      // Habilitar salidas multicanal físicas si la interfaz USB/Thunderbolt tiene > 2 canales
+      const maxChannels = Math.min(32, this.ctx.destination.maxChannelCount || 2);
+      this.ctx.destination.channelCount = maxChannels;
+      this.ctx.destination.channelInterpretation = 'discrete';
+
+      this.mergerNode = this.ctx.createChannelMerger(maxChannels);
+      this.masterAnalyser = this.ctx.createAnalyser();
+      this.masterAnalyser.fftSize = 256;
+
+      this.mergerNode.connect(this.masterAnalyser);
+      this.mergerNode.connect(this.ctx.destination);
+
+      const defaultBuses: BusConfiguration[] = buses && buses.length > 0 ? buses : [
+        { id: 'bus-click', name: 'Click (Músicos)', outputChannelStart: 0, isStereo: false, volume: 1.0, muted: false },
+        { id: 'bus-guide', name: 'Guía Vocal (Músicos)', outputChannelStart: 1, isStereo: false, volume: 1.0, muted: false },
+        { id: 'bus-rhythm', name: 'Batería y Bajo (FOH)', outputChannelStart: 0, isStereo: true, volume: 1.0, muted: false },
+        { id: 'bus-music', name: 'Instrumentos y Pads (FOH)', outputChannelStart: 0, isStereo: true, volume: 1.0, muted: false }
+      ];
+
+      this.configureBuses(defaultBuses);
+
+      const clickBus = this.busNodes.get('bus-click')?.gain || this.mergerNode;
+      const musicBus = this.busNodes.get('bus-music')?.gain || this.mergerNode;
+
+      this.clickGuide = new ClickGuideEngine(this.ctx, clickBus);
+      this.padPlayer = new PadPlayerEngine(this.ctx, musicBus);
+      await this.midiService.init();
+    }
+
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+  }
+
+  configureBuses(buses: BusConfiguration[]) {
+    if (!this.ctx || !this.mergerNode) return;
+    this.busNodes.forEach((b) => {
+      try { b.gain.disconnect(); } catch {}
+    });
+    this.busNodes.clear();
+
+    const maxCh = this.ctx.destination.channelCount;
+
+    for (const bus of buses) {
+      const gain = this.ctx.createGain();
+      gain.gain.value = bus.muted ? 0 : bus.volume;
+
+      const splitter = this.ctx.createChannelSplitter(2);
+      gain.connect(splitter);
+
+      const chL = bus.outputChannelStart % maxCh;
+      const chR = bus.isStereo ? (bus.outputChannelStart + 1) % maxCh : chL;
+
+      splitter.connect(this.mergerNode, 0, chL);
+      splitter.connect(this.mergerNode, 1, chR);
+
+      this.busNodes.set(bus.id, { gain, config: bus });
+    }
+  }
+
+  setBusVolume(busId: string, volume: number, muted: boolean) {
+    const bus = this.busNodes.get(busId);
+    if (bus && this.ctx) {
+      bus.config.volume = volume;
+      bus.config.muted = muted;
+      bus.gain.gain.setTargetAtTime(muted ? 0 : volume, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  async loadSong(song: SongDTO, arrangementId?: string, scheduledKey?: string, scheduledBpm?: number) {
+    if (!this.ctx) await this.init();
+    this.stop();
+    this.clearTracks();
+
+    this.currentSong = song;
+    this.currentArrangement =
+      song.arrangements.find((a) => a.id === arrangementId) ||
+      song.arrangements[0] ||
+      null;
+
+    const targetBpm = scheduledBpm || this.currentArrangement?.bpm || song.bpm || 120;
+    const targetKey = scheduledKey || this.currentArrangement?.musicalKey || song.originalKey || 'C';
+
+    this.tempoMultiplier = targetBpm / (song.bpm || 120);
+    this.semitoneShift = calculateSemitoneShift(song.originalKey, targetKey);
+
+    this.clickGuide.configure({
+      bpm: targetBpm,
+      timeSignature: this.currentArrangement?.timeSignature || song.timeSignature
+    });
+
+    // Descargar y decodificar todas las pistas en paralelo (desde caché offline o red)
+    const decodePromises = song.tracks.map(async (track) => {
+      const arrayBuffer = await offlineStorage.getAudioArrayBuffer(track.fileKey, track.fileUrl);
+      const audioBuffer = await this.ctx!.decodeAudioData(arrayBuffer);
+
+      const gainNode = this.ctx!.createGain();
+      const panNode = this.ctx!.createStereoPanner();
+      const analyser = this.ctx!.createAnalyser();
+      analyser.fftSize = 128;
+
+      gainNode.gain.value = track.defaultMuted ? 0 : track.defaultVolume;
+      panNode.pan.value = track.defaultPan;
+
+      gainNode.connect(panNode);
+      panNode.connect(analyser);
+
+      const targetBus = this.busNodes.get(track.busId)?.gain || this.mergerNode!;
+      analyser.connect(targetBus);
+
+      this.tracks.set(track.id, {
+        trackId: track.id,
+        name: track.name,
+        buffer: audioBuffer,
+        source: null,
+        gainNode,
+        panNode,
+        analyser,
+        volume: track.defaultVolume,
+        pan: track.defaultPan,
+        muted: track.defaultMuted,
+        solo: track.defaultSolo,
+        busId: track.busId
+      });
+    });
+
+    await Promise.all(decodePromises);
+    this.recomputeMuteSoloMatrix();
+  }
+
+  private clearTracks() {
+    this.tracks.forEach((t) => {
+      try {
+        t.source?.stop();
+        t.source?.disconnect();
+        t.gainNode.disconnect();
+        t.panNode.disconnect();
+        t.analyser.disconnect();
+      } catch {}
+    });
+    this.tracks.clear();
+  }
+
+  play(fromSeconds?: number, countInBars = 0) {
+    if (!this.ctx || this.tracks.size === 0) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+
+    if (this.isPlaying) {
+      this.stopSourcesOnly();
+    }
+
+    const offset = fromSeconds !== undefined ? fromSeconds : this.pauseOffsetSeconds;
+    const effectiveBpm = (this.currentSong?.bpm || 120) * this.tempoMultiplier;
+    const beatSec = 60 / effectiveBpm;
+    const countInSec = countInBars * 4 * beatSec;
+
+    const hardwareStartTime = this.ctx.currentTime + 0.04 + countInSec;
+    this.startContextTime = hardwareStartTime - offset / this.tempoMultiplier;
+    this.isPlaying = true;
+    this.triggeredAutomations.clear();
+    this.triggeredMidiCues.clear();
+
+    // Disparar todas las pistas simultáneamente con precisión de muestra
+    this.tracks.forEach((track) => {
+      const source = this.ctx!.createBufferSource();
+      source.buffer = track.buffer;
+      source.playbackRate.value = this.tempoMultiplier;
+      // Compensación de afinación por semitonos (detune en cents: 100 cents = 1 semitono)
+      source.detune.value = this.semitoneShift * 100;
+      source.connect(track.gainNode);
+
+      if (offset < track.buffer.duration) {
+        source.start(hardwareStartTime, offset);
+      }
+      track.source = source;
+    });
+
+    this.clickGuide.configure({ bpm: effectiveBpm });
+    this.clickGuide.start(this.ctx.currentTime + 0.04, countInBars);
+    this.midiService.startMidiClock(effectiveBpm);
+
+    this.startTelemetryLoop();
+  }
+
+  pause() {
+    if (!this.isPlaying || !this.ctx) return;
+    this.pauseOffsetSeconds = this.getCurrentPosition();
+    this.stopSourcesOnly();
+    this.isPlaying = false;
+    this.clickGuide.stop();
+    this.midiService.stopMidiClock();
+  }
+
+  stop() {
+    this.stopSourcesOnly();
+    this.isPlaying = false;
+    this.pauseOffsetSeconds = this.currentSong?.trimStartSeconds || 0;
+    this.loopSection = null;
+    this.clickGuide.stop();
+    this.midiService.stopMidiClock();
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private stopSourcesOnly() {
+    this.tracks.forEach((t) => {
+      if (t.source) {
+        try {
+          t.source.stop();
+          t.source.disconnect();
+        } catch {}
+        t.source = null;
+      }
+    });
+  }
+
+  seekTo(seconds: number) {
+    const clamped = Math.max(0, Math.min(this.getDuration(), seconds));
+    this.pauseOffsetSeconds = clamped;
+    if (this.isPlaying) {
+      this.play(clamped, 0);
+    }
+  }
+
+  jumpToSection(sectionId: string) {
+    const section = this.currentArrangement?.sections.find((s) => s.id === sectionId);
+    if (!section) return;
+    this.seekTo(section.startTime);
+  }
+
+  setSectionLoop(sectionId: string | null) {
+    if (!sectionId) {
+      this.loopSection = null;
+      return;
+    }
+    this.loopSection = this.currentArrangement?.sections.find((s) => s.id === sectionId) || null;
+  }
+
+  setTempoMultiplier(multiplier: number) {
+    const clamped = Math.max(0.5, Math.min(2.0, multiplier));
+    if (this.isPlaying && this.ctx) {
+      const currentPos = this.getCurrentPosition();
+      this.tempoMultiplier = clamped;
+      this.startContextTime = this.ctx.currentTime - currentPos / this.tempoMultiplier;
+      this.tracks.forEach((t) => {
+        if (t.source) t.source.playbackRate.setValueAtTime(this.tempoMultiplier, this.ctx!.currentTime);
+      });
+      const effectiveBpm = (this.currentSong?.bpm || 120) * this.tempoMultiplier;
+      this.clickGuide.configure({ bpm: effectiveBpm });
+    } else {
+      this.tempoMultiplier = clamped;
+    }
+  }
+
+  setSemitoneShift(semitones: number) {
+    this.semitoneShift = Math.max(-12, Math.min(12, semitones));
+    if (this.ctx) {
+      this.tracks.forEach((t) => {
+        if (t.source) t.source.detune.setValueAtTime(this.semitoneShift * 100, this.ctx!.currentTime);
+      });
+    }
+  }
+
+  setTrackVolume(trackId: string, volume: number) {
+    const t = this.tracks.get(trackId);
+    if (!t || !this.ctx) return;
+    t.volume = Math.max(0, Math.min(1.2, volume));
+    this.recomputeMuteSoloMatrix();
+  }
+
+  setTrackPan(trackId: string, pan: number) {
+    const t = this.tracks.get(trackId);
+    if (!t || !this.ctx) return;
+    t.pan = Math.max(-1, Math.min(1, pan));
+    t.panNode.pan.setTargetAtTime(t.pan, this.ctx.currentTime, 0.015);
+  }
+
+  setTrackMute(trackId: string, muted: boolean) {
+    const t = this.tracks.get(trackId);
+    if (!t) return;
+    t.muted = muted;
+    this.recomputeMuteSoloMatrix();
+  }
+
+  setTrackSolo(trackId: string, solo: boolean) {
+    const t = this.tracks.get(trackId);
+    if (!t) return;
+    t.solo = solo;
+    this.recomputeMuteSoloMatrix();
+  }
+
+  private recomputeMuteSoloMatrix() {
+    if (!this.ctx) return;
+    const anySolo = Array.from(this.tracks.values()).some((t) => t.solo);
+    this.tracks.forEach((t) => {
+      const audible = anySolo ? t.solo : !t.muted;
+      t.gainNode.gain.setTargetAtTime(audible ? t.volume : 0, this.ctx!.currentTime, 0.015);
+    });
+  }
+
+  getCurrentPosition(): number {
+    if (!this.isPlaying || !this.ctx) return this.pauseOffsetSeconds;
+    return Math.max(0, (this.ctx.currentTime - this.startContextTime) * this.tempoMultiplier);
+  }
+
+  getDuration(): number {
+    if (this.currentSong?.durationSeconds && this.currentSong.durationSeconds > 0) {
+      return this.currentSong.durationSeconds;
+    }
+    let maxDur = 0;
+    this.tracks.forEach((t) => {
+      if (t.buffer.duration > maxDur) maxDur = t.buffer.duration;
+    });
+    return maxDur;
+  }
+
+  private startTelemetryLoop() {
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+
+    const tick = () => {
+      const pos = this.getCurrentPosition();
+      const dur = this.getDuration();
+
+      // 1. Verificar Loop de sección activo
+      if (this.isPlaying && this.loopSection && pos >= this.loopSection.endTime) {
+        this.seekTo(this.loopSection.startTime);
+      }
+
+      // 2. Detectar sección actual y disparar automatizaciones de entrada a sección
+      const activeSection =
+        this.currentArrangement?.sections.find((s) => pos >= s.startTime && pos < s.endTime) || null;
+
+      if (activeSection && activeSection.id !== this.lastSectionId) {
+        this.lastSectionId = activeSection.id;
+        this.executeSectionAutomations(activeSection.id);
+      }
+
+      // 3. Disparar automatizaciones por tiempo exacto y MIDI Cues
+      if (this.isPlaying && this.currentArrangement) {
+        this.processTimelineEvents(pos);
+      }
+
+      // 4. Calcular medidores RMS por pista y master
+      const trackMeters: Record<string, number> = {};
+      const dataArr = new Uint8Array(64);
+      this.tracks.forEach((t, id) => {
+        t.analyser.getByteTimeDomainData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = (dataArr[i] - 128) / 128;
+          sum += v * v;
+        }
+        trackMeters[id] = Math.min(1, Math.sqrt(sum / dataArr.length) * 3.2);
+      });
+
+      let masterMeter = 0;
+      if (this.masterAnalyser) {
+        this.masterAnalyser.getByteTimeDomainData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = (dataArr[i] - 128) / 128;
+          sum += v * v;
+        }
+        masterMeter = Math.min(1, Math.sqrt(sum / dataArr.length) * 3.2);
+      }
+
+      this.onTelemetry?.({
+        isPlaying: this.isPlaying,
+        positionSeconds: pos,
+        durationSeconds: dur,
+        activeSectionId: activeSection?.id || null,
+        loopSectionId: this.loopSection?.id || null,
+        tempoMultiplier: this.tempoMultiplier,
+        semitoneShift: this.semitoneShift,
+        trackMeters,
+        masterMeter
+      });
+
+      // 5. Fin de canción
+      const effectiveEnd = this.currentSong?.trimEndSeconds && this.currentSong.trimEndSeconds > 0
+        ? this.currentSong.trimEndSeconds
+        : dur;
+
+      if (this.isPlaying && effectiveEnd > 0 && pos >= effectiveEnd) {
+        this.stop();
+        this.onSongEnded?.();
+        return;
+      }
+
+      if (this.isPlaying) {
+        this.rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private executeSectionAutomations(sectionId: string) {
+    const autos = this.currentArrangement?.automations.filter(
+      (a) => a.triggerType === 'SECTION_ENTER' && a.triggerSectionId === sectionId
+    ) || [];
+    autos.forEach((a) => this.applyAutomation(a));
+  }
+
+  private processTimelineEvents(posSeconds: number) {
+    this.currentArrangement?.automations.forEach((auto) => {
+      if (
+        auto.triggerType === 'TIME' &&
+        auto.triggerTime !== undefined &&
+        posSeconds >= auto.triggerTime &&
+        !this.triggeredAutomations.has(auto.id)
+      ) {
+        this.triggeredAutomations.add(auto.id);
+        this.applyAutomation(auto);
+      }
+    });
+
+    this.currentArrangement?.midiCues.forEach((cue) => {
+      if (posSeconds >= cue.triggerTime && !this.triggeredMidiCues.has(cue.id)) {
+        this.triggeredMidiCues.add(cue.id);
+        this.midiService.sendCue(cue);
+      }
+    });
+  }
+
+  private applyAutomation(auto: AutomationEventDTO) {
+    switch (auto.targetType) {
+      case 'TRACK_VOLUME':
+        if (auto.targetId) this.setTrackVolume(auto.targetId, auto.value);
+        break;
+      case 'TRACK_MUTE':
+        if (auto.targetId) this.setTrackMute(auto.targetId, auto.value > 0.5);
+        break;
+      case 'PAD_KEY':
+        if (auto.stringValue) this.padPlayer.play(auto.stringValue, 2.0);
+        break;
+      case 'PAD_ACTIVE':
+        if (auto.value > 0.5) this.padPlayer.play(auto.stringValue || 'C', 1.5);
+        else this.padPlayer.stop(2.0);
+        break;
+    }
+  }
+}
+
+export const audioEngine = new AudioEngine();
+

@@ -1,37 +1,46 @@
-{
-  "name": "@sanctum/api",
-  "version": "1.0.0",
-  "private": true,
-  "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc",
-    "start": "node dist/server.js",
-    "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev"
-  },
-  "dependencies": {
-    "@aws-sdk/client-s3": "^3.682.0",
-    "@aws-sdk/s3-request-presigner": "^3.682.0",
-    "@fastify/cors": "^10.0.1",
-    "@fastify/jwt": "^9.0.1",
-    "@fastify/multipart": "^9.0.1",
-    "@fastify/rate-limit": "^10.1.1",
-    "@prisma/client": "^5.21.1",
-    "@sanctum/shared": "*",
-    "bcryptjs": "^2.4.3",
-    "dotenv": "^16.4.5",
-    "fastify": "^5.1.0",
-    "socket.io": "^4.8.1",
-    "uuid": "^11.0.2",
-    "zod": "^3.23.8"
-  },
-  "devDependencies": {
-    "@types/bcryptjs": "^2.4.6",
-    "@types/node": "^22.9.0",
-    "@types/uuid": "^10.0.0",
-    "prisma": "^5.21.1",
-    "tsx": "^4.19.2",
-    "typescript": "^5.6.3"
-  }
+﻿{
+    "name":  "@sanctum/api",
+    "version":  "1.0.0",
+    "private":  true,
+    "scripts":  {
+                    "dev":  "tsx watch src/server.ts",
+                    "build":  "tsc",
+                    "start":  "node dist/server.js",
+                    "db:generate":  "prisma generate",
+                    "db:push":  "prisma db push",
+                    "db:migrate":  "prisma migrate dev"
+                },
+    "dependencies":  {
+                         "@aws-sdk/client-s3":  "^3.682.0",
+                         "@aws-sdk/s3-request-presigner":  "^3.682.0",
+                         "@fastify/cors":  "^10.0.1",
+                         "@fastify/jwt":  "^9.0.1",
+                         "@fastify/multipart":  "^9.0.1",
+                         "@fastify/rate-limit":  "^10.1.1",
+                         "@prisma/client":  "^5.21.1",
+                         "@sanctum/shared":  "*",
+                         "bcryptjs":  "^2.4.3",
+                         "dotenv":  "^16.4.5",
+                         "fastify":  "^5.1.0",
+                         "socket.io":  "^4.8.1",
+                         "uuid":  "^11.0.2",
+                         "zod":  "^3.23.8"
+                     },
+    "devDependencies":  {
+                            "@types/bcryptjs":  "^2.4.6",
+                            "@types/node":  "^22.9.0",
+                            "@types/uuid":  "^10.0.0",
+                            "prisma":  "^5.21.1",
+                            "tsx":  "^4.19.2",
+                            "typescript":  "^5.6.3"
+                        },
+    "build":  {
+                  "win":  {
+                              "icon":  "build/icon.ico"
+                          },
+                  "nsis":  {
+                               "installerIcon":  "build/icon.ico",
+                               "uninstallerIcon":  "build/icon.ico"
+                           }
+              }
 }

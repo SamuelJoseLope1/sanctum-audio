@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Centro oficial de descargas de Sanctum Audio Suite: Keys, Director, Stream y Lyrics para Windows x64." />
+  <meta property="og:title" content="Sanctum Audio Suite · Descargas" />
+  <meta property="og:description" content="Descarga Keys, Director, Stream y Lyrics conectados con Sanctum Sync." />
+  <link rel="icon" type="image/x-icon" href="./assets/favicon.ico" />
+    <link rel="icon" type="image/png" href="./assets/sanctum-logo.png" />
+  <title>Sanctum Audio Suite · Descargas</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#top" aria-label="Sanctum Audio Suite">
+        <img id="brandLogo" src="./assets/sanctum-logo.png" alt="Logo Sanctum" class="brand-logo" />
+        <span class="brand-text">
+          <strong>SANCTUM</strong>
+          <span>AUDIO SUITE</span>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <div class="oled-pill" title="Puerto compartido de sincronizacion local">
+          <span class="led is-green"></span>
+          <span id="syncReadout">SYNC · WS:8788</span>
+        </div>
+        <button type="button" id="themeToggle" class="btn btn-ghost" aria-label="Cambiar tema">
+          STUDIO SILVER
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="shell main-content">
+    <section class="hero panel">
+      <div class="hero-copy">
+        <div class="eyebrow">
+          <span class="led is-amber"></span>
+          ECOSISTEMA WINDOWS x64 · 4 MODULOS
+        </div>
+        <h1>Descarga toda la suite <span class="accent">Sanctum Audio</span></h1>
+        <p class="muted">
+          Elige los modulos que necesites —<strong>Keys</strong>, <strong>Director</strong>, <strong>Stream</strong> y <strong>Lyrics</strong>— o armalos en un solo paquete de descarga. Todos se comunican en tiempo real mediante <code>sanctum-sync</code>.
+        </p>
+        <div class="hero-actions">
+          <button type="button" id="heroSelectAll" class="btn btn-primary">Seleccionar todo (4)</button>
+          <a href="#sync-bus" class="btn btn-secondary">Ver arquitectura Sync</a>
+        </div>
+      </div>
+      <div class="hero-oled">
+        <div class="oled-screen">
+          <div class="oled-row"><span>SUITE</span><strong id="oledTotal">4 MODULOS</strong></div>
+          <div class="oled-row"><span>LISTOS</span><strong id="oledReady" class="txt-green">0 ENLAZADOS</strong></div>
+          <div class="oled-row"><span>BUS LOCAL</span><strong>WS://8788</strong></div>
+          <div class="oled-row"><span>PLATAFORMA</span><strong>WIN 10/11 x64</strong></div>
+          <div class="oled-row"><span>ACTUALIZADO</span><strong id="oledDate">-</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="toolbar" aria-label="Filtros de modulos">
+      <div class="filter-group" role="tablist">
+        <button type="button" class="filter-btn is-active" data-filter="all">Todos (<span id="countAll">4</span>)</button>
+        <button type="button" class="filter-btn" data-filter="ready">Disponibles (<span id="countReady">0</span>)</button>
+        <button type="button" class="filter-btn" data-filter="portable">Con Portable (<span id="countPortable">0</span>)</button>
+      </div>
+      <div class="bundle-controls">
+        <button type="button" id="clearSelection" class="btn btn-ghost" hidden>Limpiar seleccion</button>
+        <button type="button" id="downloadBundleBtn" class="btn btn-primary" disabled>Descargar seleccion (0)</button>
+      </div>
+    </section>
+
+    <section id="appsGrid" class="apps-grid" aria-live="polite"></section>
+
+    <section id="sync-bus" class="panel sync-section">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="led is-green"></span> ARQUITECTURA UNIFICADA</div>
+          <h2>Bus global <code>sanctum-sync</code></h2>
+        </div>
+        <p class="muted">Comunicacion hibrida entre pestanas y apps de escritorio mediante <code>BroadcastChannel</code> + WebSocket local (<code>ws://localhost:8788</code>).</p>
+      </div>
+      <div class="bus-grid">
+        <div class="bus-node" data-focus="keys"><span class="led" style="--c:#f59e0b"></span><strong>KEYS</strong><small>Teclado / MIDI</small></div>
+        <div class="bus-node" data-focus="director"><span class="led" style="--c:#38bdf8"></span><strong>DIRECTOR</strong><small>Setlist / Cues</small></div>
+        <div class="bus-hub"><strong>SANCTUM SYNC HUB</strong><small>BroadcastChannel + WS:8788</small></div>
+        <div class="bus-node" data-focus="stream"><span class="led" style="--c:#f43f5e"></span><strong>STREAM</strong><small>16:9 + 9:16 / AUTO-DSK</small></div>
+        <div class="bus-node" data-focus="lyrics"><span class="led" style="--c:#34d399"></span><strong>LYRICS</strong><small>Letras / Lower-Thirds</small></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <div class="footer-brand">
+        <img id="footerLogo" src="./assets/sanctum-logo.png" alt="Sanctum" class="brand-logo-sm" />
+        <span>Sanctum Audio Suite · Keys · Director · Stream · Lyrics</span>
+      </div>
+      <div class="footer-actions">
+        <button type="button" id="smartScreenBtn" class="link-btn">Ayuda SmartScreen</button>
+        <button type="button" id="openConfigBtn" class="link-btn">CONFIGURAR ENLACES</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal de detalles -->
+  <div id="detailsModal" class="modal-backdrop" hidden>
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
+      <div class="modal-head">
+        <div>
+          <div id="detailsChannel" class="eyebrow"></div>
+          <h3 id="detailsTitle"></h3>
+        </div>
+        <button type="button" class="btn btn-ghost" data-close="detailsModal">Cerrar</button>
+      </div>
+      <div id="detailsBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal SmartScreen -->
+  <div id="helpModal" class="modal-backdrop" hidden>
+    <div class="modal panel" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow"><span class="led is-amber"></span> INSTALACION EN WINDOWS</div>
+          <h3>Si aparece Windows SmartScreen</h3>
+        </div>
+        <button type="button" class="btn btn-ghost" data-close="helpModal">Cerrar</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Al ser compilaciones propias sin certificado digital de pago, Windows puede mostrar una advertencia preventiva la primera vez que abres un instalador.</p>
+        <ol class="steps-list">
+          <li>En la ventana azul, pulsa <strong>Mas informacion</strong>.</li>
+          <li>Haz clic en <strong>Ejecutar de todas formas</strong>.</li>
+          <li>Si deseas verificar integridad, compara el codigo <strong>SHA-256</strong> mostrado en los detalles de cada app usando PowerShell: <code>Get-FileHash archivo.exe -Algorithm SHA256</code>.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- Configurador de enlaces -->
+  <div id="configModal" class="modal-backdrop" hidden>
+    <div class="modal modal-wide panel" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow"><span class="led is-green"></span> ADMINISTRACION</div>
+          <h3>Configurar enlaces de descarga (<code>config.js</code>)</h3>
+        </div>
+        <button type="button" class="btn btn-ghost" data-close="configModal">Cerrar</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Pega las URLs publicas donde subiste cada <code>.exe</code> (GitHub Releases, Google Drive, OneDrive, R2) y descarga el nuevo <code>config.js</code> para reemplazarlo en tu sitio de Netlify.</p>
+        <div id="configFields" class="config-fields"></div>
+        <div class="modal-footer">
+          <button type="button" id="applyPreviewConfig" class="btn btn-secondary">Previsualizar en pantalla</button>
+          <button type="button" id="exportConfigJs" class="btn btn-primary">Descargar config.js</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

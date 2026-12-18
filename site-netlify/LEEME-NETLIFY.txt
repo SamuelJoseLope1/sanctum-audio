@@ -1,0 +1,14 @@
+SANCTUM AUDIO SUITE - GUIA RAPIDA DE PUBLICACION EN NETLIFY
+============================================================
+
+1. Sube sanctum-audio-netlify.zip a Netlify Drop (arrastrando el .zip directamente).
+2. Sube tus instaladores .exe reales (Keys, Director, Stream y Lyrics) a GitHub Releases,
+   Google Drive, OneDrive, Dropbox o Cloudflare R2.
+3. Abre tu web (o index.html en local), pulsa "CONFIGURAR ENLACES" en el pie de pagina,
+   pega los enlaces de descarga de cada app y pulsa "Descargar config.js".
+4. Reemplaza el archivo config.js en site-netlify\, vuelve a generar el .zip (o arrastra
+   la carpeta site-netlify) y actualizalo en Netlify.
+
+Nota para tu amigo en Windows:
+Si aparece la pantalla azul de Windows SmartScreen al abrir un .exe propio sin firma digital,
+basta con pulsar "Mas informacion" -> "Ejecutar de todas formas".
