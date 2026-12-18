@@ -13,3 +13,5 @@ out-dmg/
 *.dmg
 *.pre-icon.bak
 .DS_Store
+out-apk/
+*.apk
