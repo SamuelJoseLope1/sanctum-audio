@@ -62,7 +62,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "26"
+          node-version: "20"
 
       - name: Instalar dependencias
         env:
@@ -86,6 +86,9 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           set -e
+          rm -rf "$GITHUB_WORKSPACE/apps/$APP/dist" "$GITHUB_WORKSPACE/apps/$APP/release"
+          rm -rf "$HOME/Library/Caches/electron" "$HOME/Library/Caches/electron-builder"
+
           if [ -f "packages/sanctum-sync/package.json" ]; then
             (cd packages/sanctum-sync && npm run build --if-present)
           fi

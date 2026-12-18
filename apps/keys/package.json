@@ -37,6 +37,16 @@
                                 "package.json"
                             ],
                   "asar":  false,
+                  "directories":  {
+                                      "output":  "release",
+                                      "buildResources":  "build"
+                                  },
+                  "mac":  {
+                              "target":  [
+                                             "dmg"
+                                         ],
+                              "identity":  null
+                          },
                   "win":  {
                               "target":  [
                                              "nsis"
