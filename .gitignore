@@ -8,3 +8,8 @@ release/
 apps/*_backup_*/
 diag-*.txt
 sanctum-audio-netlify.zip
+# Sanctum build artifacts
+out-dmg/
+*.dmg
+*.pre-icon.bak
+.DS_Store

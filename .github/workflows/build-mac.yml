@@ -1,0 +1,160 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App a compilar"
+        required: true
+        default: "lyrics"
+        type: choice
+        options:
+          - lyrics
+          - keys
+          - director
+          - stream
+          - all
+      arch:
+        description: "Arquitectura Mac (arm64 = Apple Silicon, x64 = Intel)"
+        required: true
+        default: "arm64"
+        type: choice
+        options:
+          - arm64
+          - x64
+          - both
+      release_tag:
+        description: "Tag de Release donde subir el DMG (opcional, ej: sanctum-suite-v1)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-apps:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        env:
+          SELECTED: ${{ inputs.app }}
+        run: |
+          if [ "$SELECTED" = "all" ]; then
+            echo 'matrix=["lyrics","keys","director","stream"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix=[\"$SELECTED\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-dmg:
+    needs: resolve-apps
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJson(needs.resolve-apps.outputs.matrix) }}
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Instalar dependencias
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -e
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable >/dev/null 2>&1 || npm install -g pnpm
+            pnpm install --no-frozen-lockfile
+          elif [ -f package.json ] && node -e "const p=require('./package.json'); process.exit(p.workspaces ? 0 : 1)"; then
+            if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+          else
+            cd "apps/$APP"
+            if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+          fi
+
+      - name: Compilar proyecto y generar DMG
+        env:
+          APP: ${{ matrix.app }}
+          ARCH: ${{ inputs.arch }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          set -e
+          if [ -f "packages/sanctum-sync/package.json" ]; then
+            (cd packages/sanctum-sync && npm run build --if-present)
+          fi
+
+          APP_DIR="$GITHUB_WORKSPACE/apps/$APP"
+          OUT_DIR="$GITHUB_WORKSPACE/out-dmg"
+          mkdir -p "$OUT_DIR"
+
+          cd "$APP_DIR"
+          npm run build --if-present
+
+          ARCH_ARGS=(--arm64)
+          if [ "$ARCH" = "x64" ]; then
+            ARCH_ARGS=(--x64)
+          elif [ "$ARCH" = "both" ]; then
+            ARCH_ARGS=(--arm64 --x64)
+          fi
+
+          ICON_ARGS=()
+          if [ -f "build/icon.icns" ]; then
+            ICON_ARGS+=("-c.mac.icon=build/icon.icns")
+          elif [ -f "build/icon.png" ]; then
+            ICON_ARGS+=("-c.mac.icon=build/icon.png")
+          fi
+
+          npx electron-builder --mac dmg "${ARCH_ARGS[@]}" --publish never "${ICON_ARGS[@]}"
+
+          FOUND=0
+          while IFS= read -r -d '' dmg; do
+            cp "$dmg" "$OUT_DIR/"
+            FOUND=1
+          done < <(find "$APP_DIR" -maxdepth 3 -type f -name "*.dmg" -not -path "*/node_modules/*" -print0)
+
+          if [ "$FOUND" -eq 0 ]; then
+            echo "No se encontro ningun archivo .dmg en $APP_DIR"
+            exit 1
+          fi
+
+          ls -lh "$OUT_DIR"
+
+      - name: Guardar DMG como artefacto de Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanctum-${{ matrix.app }}-dmg
+          path: out-dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Subir DMG a GitHub Releases
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -e
+          FILES=()
+          for f in "$GITHUB_WORKSPACE/out-dmg"/*.dmg; do
+            [ -e "$f" ] && FILES+=("$f")
+          done
+
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No hay DMGs para subir."
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" \
+              --title "Sanctum Audio Suite ($TAG)" \
+              --notes "Compilacion automatica para macOS (.dmg)." || \
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          fi
